@@ -317,6 +317,7 @@ function RaceCard({
   const selectedBasePrice = getPrecoLote(selectedKit)
   const cardPrice = formatCurrency(selectedBasePrice === null ? null : selectedBasePrice + (selectedKitConfig?.siteFee ?? 0))
   const includesShirt = selectedKitConfig?.includesShirt ?? kit.includesShirt ?? true
+  const isVirtualRace = raceKits.some(race => race.id === kit.shareSlug && race.distance === 'virtual')
   const availableCategories = useMemo<GenderCategory[]>(() => {
     const categoryLabels: Array<{ apiCategory: ApiCategoria; label: GenderCategory }> = [
       { apiCategory: 'MASCULINO', label: 'Masculino' },
@@ -769,6 +770,9 @@ function RaceCard({
         ) : kit.img && <BannerCorrida src={kit.img} alt={kit.raceName} />}
         <RaceName>{kit.raceName}</RaceName>
         <Description>{kit.description}</Description>
+        {isVirtualRace && (
+          <FormHint><strong>OBS.</strong> Corrida virtual não possui kits.</FormHint>
+        )}
 
         <LotInfo>
           <LotBadge>
