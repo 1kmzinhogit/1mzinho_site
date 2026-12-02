@@ -318,6 +318,7 @@ function RaceCard({
   const cardPrice = formatCurrency(selectedBasePrice === null ? null : selectedBasePrice + (selectedKitConfig?.siteFee ?? 0))
   const includesShirt = selectedKitConfig?.includesShirt ?? kit.includesShirt ?? true
   const isVirtualRace = raceKits.some(race => race.id === kit.shareSlug && race.distance === 'virtual')
+  const isFixedDistanceRace = kit.shareSlug === 'km-solidario-2026'
   const availableCategories = useMemo<GenderCategory[]>(() => {
     const categoryLabels: Array<{ apiCategory: ApiCategoria; label: GenderCategory }> = [
       { apiCategory: 'MASCULINO', label: 'Masculino' },
@@ -415,7 +416,7 @@ function RaceCard({
   const modalPrice = cupomQuote
     ? formatCurrency(cupomQuote.total)
     : formatCurrency(modalBasePrice === null ? null : modalBasePrice + modalSiteFee)
-  const checkoutKitId = modal.distanceChoice && modal.distanceChoice !== 'outro'
+  const checkoutKitId = !isFixedDistanceRace && modal.distanceChoice && modal.distanceChoice !== 'outro'
     ? `${modal.kit?.id ?? kit.id}-${modal.distanceChoice}-km`
     : modal.kit?.backendKitId
 
@@ -533,7 +534,7 @@ function RaceCard({
     setCupomError(null)
     setModal({
       isOpen: true,
-      distanceChoice: '',
+      distanceChoice: isFixedDistanceRace ? '5' : '',
       customDistance: '',
       size: 'M',
       gender: 'Masculino',
@@ -982,7 +983,7 @@ function RaceCard({
             <span>{modalPrice ?? 'Preço no checkout'}</span>
           </PriceTag>
 
-          <FormGroup>
+          {!isFixedDistanceRace && <FormGroup>
             <Label>Qual distância você quer correr?</Label>
             <select
               aria-label="Selecione a distância"
@@ -1048,7 +1049,7 @@ function RaceCard({
                 </div>
               </>
             )}
-          </FormGroup>
+          </FormGroup>}
 
           <FormGroup>
             <Label htmlFor={`coupon-${kit.id}`}>Cupom de desconto</Label>
