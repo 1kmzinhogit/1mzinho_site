@@ -2,6 +2,23 @@ import type { RaceKit, Sponsor } from '@/types/race'
 
 export const raceKits: RaceKit[] = [
   {
+    id: 'km-solidario-2026',
+    raceName: 'KM SOLIDÁRIO',
+    distance: '5km',
+    price: 10,
+    lot: 1,
+    lotLabel: 'Lote único',
+    availableSlots: 1000,
+    soldSlots: 0,
+    description: 'Correr por uma causa, fazer o bem pelo próximo! Mais do que uma corrida, um gesto de amor, união e solidariedade. Participe desta corrida de 5 km para levar alegria e esperança a quem mais precisa. Inscrição: R$ 10,00.',
+    locationInfo: [{ label: 'Largada', name: 'Praça da Bíblia', date: '17/12/2026', time: '20h' }],
+    img: '/Corrida_Solidaria/solidaria_corrida.webp',
+    includesShirt: false,
+    kitOptions: [
+      { id: 'km-solidario-2026-lote-unico', label: 'Lote único', price: 10, siteFee: 0, includesShirt: false, lot: 1, availableSlots: 1000, soldSlots: 0 },
+    ],
+  },
+  {
     id: 'desafio-silvetes-2027',
     raceName: 'Desafio Silvetes 2027',
     distance: 'virtual',

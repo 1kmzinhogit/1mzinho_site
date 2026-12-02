@@ -109,21 +109,26 @@ export const RaceName = styled.h3`
   align-items: flex-start;
 `
 
-export const BannerCorrida = styled.img`
+export const BannerFrame = styled.div`
   width: 100%;
   height: 180px;
-  max-height: 180px;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  object-position: center;
-  border-radius: 10px;
   margin-bottom: 1rem;
-  display: block;
+  border-radius: 10px;
+  overflow: hidden;
 
   @media (max-width: 420px) {
     height: 160px;
-    max-height: 160px;
   }
+`
+
+export const BannerCorrida = styled.img<{ $cropSides?: boolean }>`
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  ${({ $cropSides }) => $cropSides && 'transform: scale(1.09);'}
 `
 
 export const BannerCarousel = styled.div`

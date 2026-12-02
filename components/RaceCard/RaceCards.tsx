@@ -14,7 +14,7 @@ import {
   ButtonGroup, ActionButton, Message, ModalOverlay, ModalContent, ModalClose, ModalTitle,
   ModalSubtitle, PriceTag, SizeSelector, SizeButton, ShoeNumberInput, ConfirmButton,
   GenderSelector, GenderButton, ElderlyCheckbox, TeamNameInput, ColorSelector, ColorButton, ColorLabel,
-  BannerCorrida, BannerCarousel, BannerCarouselImage, BannerCarouselButton, BannerCarouselDots, BannerCarouselDot, DocumentsPanel, DocumentLink, DocumentButtonRow,
+  BannerFrame, BannerCorrida, BannerCarousel, BannerCarouselImage, BannerCarouselButton, BannerCarouselDots, BannerCarouselDot, DocumentsPanel, DocumentLink, DocumentButtonRow,
   CheckoutLoadingOverlay, CheckoutLoadingCard,
 } from './Style'
 
@@ -767,9 +767,12 @@ function RaceCard({
               ))}
             </BannerCarouselDots>
           </BannerCarousel>
-        ) : kit.img && <BannerCorrida src={kit.img} alt={kit.raceName} />}
+        ) : kit.img && <BannerFrame><BannerCorrida src={kit.img} alt={kit.raceName} $cropSides={kit.shareSlug === 'km-solidario-2026'} /></BannerFrame>}
         <RaceName>{kit.raceName}</RaceName>
         <Description>{kit.description}</Description>
+        {kit.shareSlug === 'km-solidario-2026' && (
+          <FormHint><strong>OBS.</strong> Não possui kits.</FormHint>
+        )}
         {isVirtualRace && (
           <FormHint><strong>OBS.</strong> Corrida virtual não possui kits.</FormHint>
         )}
