@@ -768,7 +768,7 @@ function RaceCard({
               ))}
             </BannerCarouselDots>
           </BannerCarousel>
-        ) : kit.img && <BannerFrame><BannerCorrida src={kit.img} alt={kit.raceName} $cropSides={kit.shareSlug === 'km-solidario-2026'} /></BannerFrame>}
+        ) : kit.img && <BannerFrame><BannerCorrida src={kit.img} alt={kit.raceName} /></BannerFrame>}
         <RaceName>{kit.raceName}</RaceName>
         <Description>{kit.description}</Description>
         {kit.shareSlug === 'km-solidario-2026' && (
