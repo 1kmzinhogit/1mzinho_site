@@ -1,0 +1,9 @@
+.catalog-section { background:#081638; padding:4rem 0; }
+.catalog-section__container { max-width:1280px; margin:0 auto; padding:0 1.5rem; }
+.catalog-section h2 { color:#d7ff32; font-size:clamp(2rem,5vw,3rem); font-weight:800; text-align:center; margin:0 0 1rem; }
+.catalog-section__container>p { color:rgba(255,255,255,.65); text-align:center; margin-bottom:3rem; }
+.catalog-section__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),380px)); gap:2rem; justify-content:center; align-items:start; }
+.catalog-section__grid>div { min-width:0; }
+.catalog-section__share { display:block; color:#d7ff32; text-align:center; font-size:.8rem; margin-top:1rem; text-decoration:underline; }
+.catalog-section__error { color:#ffb4ba; border:1px solid rgba(255,180,186,.3); border-radius:10px; padding:1rem; margin-bottom:1rem; }
+.catalog-section__error button { background:transparent; color:#fff; text-decoration:underline; cursor:pointer; margin-left:.5rem; }
