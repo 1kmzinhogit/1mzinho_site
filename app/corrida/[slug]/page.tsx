@@ -3,6 +3,20 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { raceKits } from '@/data/race-data'
 import RaceRedirect from './RaceRedirect'
+import { getPublishedCatalogRace } from '@/lib/catalog-api'
+
+async function resolveRace(slug: string) {
+  // Static races always retain their existing data, rules and share links.
+  const fixed = raceKits.find(item => item.id === slug)
+  if (fixed) return fixed
+  const event = await getPublishedCatalogRace(slug)
+  if (!event) return null
+  const race = event.config
+  return { id: race.slug, raceName: race.nome, description: race.descricao,
+    img: race.imagens[0]?.arquivo.url, gallery: race.imagens.map(image => image.arquivo.url),
+    shareImg: race.compartilhamento?.url, shareVersion: event.versao,
+    shareMime: race.compartilhamento?.mime ?? race.imagens[0]?.arquivo.mime }
+}
 
 type RacePageProps = {
   params: Promise<{ slug: string }>
@@ -18,7 +32,7 @@ async function getOrigin() {
 
 export async function generateMetadata({ params }: RacePageProps): Promise<Metadata> {
   const { slug } = await params
-  const race = raceKits.find(item => item.id === slug)
+  const race = await resolveRace(slug)
 
   if (!race) {
     return { title: 'Corrida não encontrada | 1kmzinho' }
@@ -47,7 +61,7 @@ export async function generateMetadata({ params }: RacePageProps): Promise<Metad
         url: imageUrl,
         width: 1344,
         height: 756,
-        type: race.shareImg ? 'image/jpeg' : undefined,
+        type: 'shareMime' in race ? race.shareMime : race.shareImg ? 'image/jpeg' : undefined,
         alt: race.raceName,
       }] : [],
     },
@@ -62,7 +76,7 @@ export async function generateMetadata({ params }: RacePageProps): Promise<Metad
 
 export default async function RacePage({ params }: RacePageProps) {
   const { slug } = await params
-  const race = raceKits.find(item => item.id === slug)
+  const race = await resolveRace(slug)
 
   if (!race) notFound()
 
