@@ -25,6 +25,9 @@ const defaultKitColors = [
 ]
 
 const LOT_STATUS_POLLING_MS = 10000
+const PUBLIC_API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? 'https://api-1kmzinho.onrender.com'
+).replace(/\/+$/, '')
 
 type LoteStatus = {
   id: string
@@ -568,14 +571,15 @@ function RaceCard({
     setCupomQuote(null)
 
     try {
-      const response = await fetch('/api/cupons/validar', {
+      const response = await fetch(`${PUBLIC_API_BASE_URL}/cupons/validar`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           kitId: checkoutKitId,
           cupom: codigo,
-          categoria: modal.gender,
-          isElderly: modal.isElderly,
+          categoria: modal.isElderly
+            ? 'MAIOR_60'
+            : normalizarCategoriaPreco(modal.gender) ?? 'MASCULINO',
         }),
       })
       const result = await response.json() as CupomQuote & { erro?: string; message?: string }
@@ -1080,9 +1084,9 @@ function RaceCard({
               ) : (
                 <ActionButton
                   type="button"
-                  $variant="docs"
+                  $variant="coupon"
                   onClick={() => void handleApplyCoupon()}
-                  disabled={!cupomInput.trim() || cupomLoading || isCheckoutLoading}
+                  disabled={!cupomInput.trim() || !modal.distanceChoice || cupomLoading || isCheckoutLoading}
                 >
                   {cupomLoading ? <><Loader2 size={16} />Validando</> : 'Aplicar'}
                 </ActionButton>

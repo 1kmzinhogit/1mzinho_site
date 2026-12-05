@@ -658,7 +658,7 @@ export default function MinhasComprasPage() {
       document.body.appendChild(link)
       link.click()
       link.remove()
-      URL.revokeObjectURL(url)
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       setReceiptDrafts(prev => ({ ...prev, [orderKey]: { loading: false, message: 'Comprovante baixado.' } }))
     } catch (error) {
       setReceiptDrafts(prev => ({

@@ -174,7 +174,9 @@ Configure o projeto na Vercel apontando para a raiz `./`:
 - Output padrão do Next.js (automatico)
 
 Variaveis no projeto da Vercel (frontend):
-- `NEXT_PUBLIC_API_URL=https://SUA-API-URL`
+- `NEXT_PUBLIC_API_URL=https://api-1kmzinho.onrender.com`
+
+O valor deve ser a URL base publica da API, sem adicionar `/cupons/validar` ao final. O frontend monta o caminho `/cupons/validar` para validar cupons.
 
 ### API em servico separado (`api/`)
 

@@ -393,14 +393,16 @@ export const DocumentButtonRow = styled.div`
   }
 `
 
-export const ActionButton = styled.button<{ $variant: 'subscribe' | 'buy' | 'docs' | 'share'; $success?: boolean; $expanded?: boolean }>`
-  flex: 1;
+export const ActionButton = styled.button<{ $variant: 'subscribe' | 'buy' | 'docs' | 'share' | 'coupon'; $success?: boolean; $expanded?: boolean }>`
+  flex: ${({ $variant }) => $variant === 'coupon' ? '0 0 auto' : '1'};
+  ${({ $variant }) => $variant === 'coupon' && 'min-width: 126px;'}
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   background: ${({ $variant, $success }) => {
     if ($success) return '#d7ff32';
+    if ($variant === 'coupon') return '#d7ff32';
     if ($variant === 'docs' || $variant === 'share') return 'rgba(8, 22, 56, 0.75)';
     return $variant === 'subscribe' 
       ? 'rgba(255, 255, 255, 0.08)' 
@@ -408,10 +410,11 @@ export const ActionButton = styled.button<{ $variant: 'subscribe' | 'buy' | 'doc
   }};
   color: ${({ $variant, $success }) => {
     if ($success) return '#081638';
+    if ($variant === 'coupon') return '#081638';
     if ($variant === 'docs' || $variant === 'share') return '#ffffff';
     return $variant === 'subscribe' ? '#ffffff' : '#d7ff32';
   }};
-  border: ${({ $variant }) => $variant === 'buy' ? '1px solid rgba(215, 255, 50, 0.45)' : '1px solid rgba(255, 255, 255, 0.45)'};
+  border: ${({ $variant }) => $variant === 'coupon' || $variant === 'buy' ? '1px solid rgba(215, 255, 50, 0.75)' : '1px solid rgba(255, 255, 255, 0.45)'};
   padding: 1rem;
   border-radius: 10px;
   font-weight: 700;
@@ -427,15 +430,18 @@ export const ActionButton = styled.button<{ $variant: 'subscribe' | 'buy' | 'doc
     ${({ $variant }) => $variant === 'buy' && `
       background: linear-gradient(135deg, rgba(215, 255, 50, 0.35) 0%, rgba(255, 255, 255, 0.28) 100%);
     `}
+    ${({ $variant }) => $variant === 'coupon' && `
+      background: #e5ff70;
+    `}
     ${({ $variant }) => ($variant === 'docs' || $variant === 'share') && `
       background: rgba(255, 255, 255, 0.14);
     `}
   }
   
   &:disabled {
-    background: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.3);
-    border-color: rgba(255, 255, 255, 0.1);
+    background: ${({ $variant }) => $variant === 'coupon' ? 'rgba(215, 255, 50, 0.16)' : 'rgba(255, 255, 255, 0.1)'};
+    color: ${({ $variant }) => $variant === 'coupon' ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.3)'};
+    border-color: ${({ $variant }) => $variant === 'coupon' ? 'rgba(215, 255, 50, 0.36)' : 'rgba(255, 255, 255, 0.1)'};
     cursor: not-allowed;
     transform: none;
   }
