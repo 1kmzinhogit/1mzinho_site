@@ -1,9 +1,10 @@
 'use client'
 
 import styled from 'styled-components'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { CheckCircle, XCircle, Clock, Home, RotateCcw } from 'lucide-react'
-import { Suspense } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import { startPaymentPolling } from '@/lib/payment-polling'
 
 type PaymentStatus = 'success' | 'error' | 'pending'
 
@@ -179,8 +180,9 @@ function normalizePaymentStatus(searchParams: URLSearchParams): PaymentStatus {
     ''
   ).toLowerCase()
 
-  if (['approved', 'success'].includes(mercadoPagoStatus)) return 'success'
-  if (['rejected', 'cancelled', 'canceled', 'failure', 'failed', 'error'].includes(mercadoPagoStatus)) return 'error'
+  if (['approved', 'success', 'sucesso'].includes(mercadoPagoStatus)) return 'success'
+  if (['rejected', 'cancelled', 'canceled', 'failure', 'failed', 'error', 'erro'].includes(mercadoPagoStatus)) return 'error'
+  if (['pending', 'pendente', 'in_process'].includes(mercadoPagoStatus)) return 'pending'
 
   return 'pending'
 }
@@ -197,13 +199,42 @@ function getFirstParam(searchParams: URLSearchParams, keys: string[]) {
 
 function PaymentStatusContent() {
   const searchParams = useSearchParams()
+  const router = useRouter()
 
-  const status = normalizePaymentStatus(searchParams)
+  const returnStatus = normalizePaymentStatus(searchParams)
   const paymentId = getFirstParam(searchParams, ['payment_id', 'collection_id'])
   const externalReference = searchParams.get('external_reference')
   const merchantOrderId = searchParams.get('merchant_order_id')
   const paymentType = searchParams.get('payment_type')
-  const errorMessage = searchParams.get('message')
+  const [verified, setVerified] = useState<{ reference: string; status: PaymentStatus } | null>(null)
+  const [verificationMessage, setVerificationMessage] = useState<string | null>(null)
+  const status = verified?.reference === externalReference ? verified.status : 'pending'
+
+  useEffect(() => {
+    setVerified(null)
+    setVerificationMessage(null)
+    if (!externalReference) {
+      router.replace('/pagamento/minhas-compras')
+      return
+    }
+    return startPaymentPolling({
+      async refresh(signal) {
+        const response = await fetch(`/api/pagamento/status?${new URLSearchParams({ referencia: externalReference })}`, {
+          cache: 'no-store', signal,
+        })
+        if (!response.ok) throw new Error('Consulta indisponível')
+        const data = await response.json()
+        if (signal.aborted) return true
+        if (!data || !['APROVADO', 'PENDENTE', 'REJEITADO', 'CANCELADO'].includes(data.status)) throw new Error('Status inválido')
+        const next: PaymentStatus = data.status === 'APROVADO' ? 'success' : data.status === 'PENDENTE' ? 'pending' : 'error'
+        setVerified({ reference: externalReference, status: next })
+        setVerificationMessage(null)
+        return next === 'pending'
+      },
+      onError: () => setVerificationMessage('Não foi possível verificar agora. Tentaremos novamente automaticamente.'),
+      onTimeout: () => setVerificationMessage('A confirmação está demorando. Acompanhe o pagamento em Minhas compras.'),
+    })
+  }, [externalReference, router])
 
   const statusConfig = {
     success: {
@@ -213,13 +244,13 @@ function PaymentStatusContent() {
     },
     error: {
       icon: <XCircle size={60} />,
-      title: 'Pagamento Recusado',
-      description: 'Infelizmente seu pagamento não foi aprovado. Verifique os dados do cartao ou tente outra forma de pagamento.'
+      title: 'Pagamento não confirmado',
+      description: 'O pagamento foi recusado ou cancelado. Consulte suas compras antes de tentar novamente.'
     },
     pending: {
       icon: <Clock size={60} />,
       title: 'Pagamento Pendente',
-      description: 'Seu pagamento está sendo processado. Assim que for confirmado, voce receberá um e-mail com a confirmação da sua inscrição.'
+      description: 'Estamos verificando a confirmação do pagamento. Esta página será atualizada automaticamente.'
     }
   }
 
@@ -233,7 +264,10 @@ function PaymentStatusContent() {
         </IconWrapper>
         
         <Title $status={status}>{config.title}</Title>
-        <Description>{status === 'error' && errorMessage ? errorMessage : config.description}</Description>
+        <Description>{config.description}</Description>
+        {status === 'pending' && <Description role="status">{!externalReference
+          ? 'Acesse Minhas compras para consultar o pagamento com CPF e e-mail.'
+          : verificationMessage ?? (returnStatus !== 'pending' ? 'Recebemos o retorno do provedor. Aguardando confirmação pela API.' : null)}</Description>}
         
         {status !== 'error' && (
           <Card>
@@ -267,6 +301,7 @@ function PaymentStatusContent() {
         )}
         
         <ButtonGroup>
+          <Button href="/pagamento/minhas-compras" $variant="secondary">Minhas compras</Button>
           <Button href="/" $variant="primary">
             <Home size={18} />
             Voltar ao Início

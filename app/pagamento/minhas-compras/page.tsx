@@ -1,12 +1,13 @@
 'use client'
 
 import styled from 'styled-components'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Download } from 'lucide-react'
 import { breakpoints } from '@/lib/breakpoints'
 import { raceKits } from '@/data/race-data'
+import { PAYMENT_POLLING_LIMIT_MS, startPaymentPolling } from '@/lib/payment-polling'
 
 type ApiOrder = {
   id?: string | number
@@ -463,7 +464,7 @@ function readOrders(payload: unknown): ApiOrder[] {
     if (Array.isArray(data.data)) return data.data as ApiOrder[]
   }
 
-  return []
+  throw new Error('Resposta de compras inválida')
 }
 
 function formatCurrency(value: ApiOrder['valorTotal']) {
@@ -527,14 +528,52 @@ export default function MinhasComprasPage() {
   const [hasSearched, setHasSearched] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [messageTone, setMessageTone] = useState<'error' | 'success' | 'info'>('info')
+  const [lastQuery, setLastQuery] = useState<{ cpf: string; email: string; expiresAt: number } | null>(null)
+  const stopPolling = useRef<(() => void) | null>(null)
+  const searchController = useRef<AbortController | null>(null)
+  const hasPending = orders.some(order => order.status?.toUpperCase() === 'PENDENTE')
+
+  useEffect(() => () => {
+    searchController.current?.abort()
+    stopPolling.current?.()
+  }, [])
+
+  useEffect(() => {
+    if (!lastQuery || !hasPending) return
+    const { cpf, email, expiresAt } = lastQuery
+    const stop = startPaymentPolling({
+      initialDelay: 4000,
+      expiresAt,
+      async refresh(signal) {
+        const response = await fetch(`${API_BASE_URL}/pedidos/consulta?${new URLSearchParams({ cpf, email })}`, {
+          cache: 'no-store', signal,
+        })
+        if (!response.ok) throw new Error('Consulta indisponível')
+        const data = await response.json()
+        if (signal.aborted) return true
+        const refreshedOrders = readOrders(data)
+        setOrders(refreshedOrders)
+        return refreshedOrders.some(order => order.status?.toUpperCase() === 'PENDENTE')
+      },
+      onError() {
+        // Mantém a última consulta visível durante falhas transitórias.
+      },
+    })
+    stopPolling.current = stop
+    return () => {
+      stop()
+      if (stopPolling.current === stop) stopPolling.current = null
+    }
+  }, [lastQuery, hasPending])
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    stopPolling.current?.()
+    searchController.current?.abort()
+    searchController.current = null
+    setLoading(false)
+    setLastQuery(null)
     setMessage(null)
-    setOrders([])
-    setRefundDrafts({})
-    setReceiptDrafts({})
-    setHasSearched(false)
 
     const normalizedCpf = normalizeCPF(cpf)
     const normalizedEmail = email.trim()
@@ -551,6 +590,8 @@ export default function MinhasComprasPage() {
       return
     }
 
+    const controller = new AbortController()
+    searchController.current = controller
     try {
       setLoading(true)
       setEmail(normalizedEmail)
@@ -560,9 +601,15 @@ export default function MinhasComprasPage() {
         email: normalizedEmail,
       })
 
-      const res = await fetch(`${API_BASE_URL}/pedidos/consulta?${params.toString()}`)
+      const res = await fetch(`${API_BASE_URL}/pedidos/consulta?${params.toString()}`, {
+        cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+      })
+      if (controller.signal.aborted) return
 
       if (res.status === 404) {
+        setOrders([])
+        setRefundDrafts({})
+        setReceiptDrafts({})
         setHasSearched(true)
         return
       }
@@ -574,9 +621,12 @@ export default function MinhasComprasPage() {
       }
 
       const data = await res.json()
+      if (controller.signal.aborted) return
       const foundOrders = readOrders(data)
 
       setOrders(foundOrders)
+      setLastQuery({ cpf: normalizedCpf, email: normalizedEmail, expiresAt: Date.now() + PAYMENT_POLLING_LIMIT_MS })
+      setReceiptDrafts({})
       setRefundDrafts(
         foundOrders.reduce<Record<string, RefundDraft>>((drafts, order, index) => {
           drafts[getOrderKey(order, index)] = {
@@ -593,11 +643,15 @@ export default function MinhasComprasPage() {
       )
       setHasSearched(true)
     } catch (err) {
+      if (controller.signal.aborted) return
       console.error(err)
       setMessageTone('error')
       setMessage('Erro ao consultar os dados. Verifique sua conexão e tente novamente.')
     } finally {
-      setLoading(false)
+      if (searchController.current === controller) {
+        searchController.current = null
+        setLoading(false)
+      }
     }
   }
 
