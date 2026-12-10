@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, AlertCircle, Zap, UserPlus, CreditCard, X, Calendar, FileText, ChevronDown, ExternalLink, Loader2, Share2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { raceKits } from '@/data/race-data'
+import { getLotUnavailableLabel } from '@/lib/lot-availability'
 import type { RaceKit, ShirtSize, GenderCategory } from '@/types/race'
 import { loadMercadoPago } from '@mercadopago/sdk-js'
 
@@ -42,6 +43,8 @@ type LoteStatus = {
   capacidade: number
   vagasRestantes: number
   disponivel: boolean
+  dataFim?: string
+  viradaPorData?: boolean
   possuiPrecoPcdAtivo: boolean
   motivoIndisponibilidade?: string
   raw: Record<string, unknown>
@@ -59,6 +62,8 @@ type RaceKitWithStatus = RaceKit & {
   capacidade: number
   vagasRestantes: number
   disponivel: boolean
+  dataFim?: string
+  viradaPorData?: boolean
   possuiPrecoPcdAtivo: boolean
   motivoIndisponibilidade?: string
 }
@@ -202,7 +207,7 @@ function normalizeLoteStatus(payload: unknown): LoteStatus[] {
   return extractStatusItems(payload).map((item, index) => {
     const id = getString(item, ['id', 'kitId', 'loteId'])
     const lotOrder = getNumber(item, ['numeroLote', 'lote', 'ordem'], index + 1)
-    const vagasRestantes = getNumber(item, ['vagasRestantes', 'vagasReservaveis'])
+    const vagasRestantes = getNumber(item, ['vagasReservaveis', 'vagasRestantes'])
     const capacidade = getNumber(item, ['capacidade'])
     const vendidos = getNumber(item, ['vendidos'])
     const percentualVendido = Math.max(0, Math.min(100, getNumber(item, ['percentualVendido'])))
@@ -223,6 +228,8 @@ function normalizeLoteStatus(payload: unknown): LoteStatus[] {
       capacidade,
       vagasRestantes,
       disponivel,
+      dataFim: getString(item, ['dataFim']),
+      viradaPorData: getBoolean(item, ['viradaPorData'], true),
       possuiPrecoPcdAtivo: hasActiveCategoryPrice(item, 'PCD'),
       motivoIndisponibilidade: getString(item, ['motivoIndisponibilidade', 'motivo', 'statusMensagem']),
       raw: item,
@@ -311,7 +318,15 @@ function RaceCard({
   const sharedCapacity = kit.availableSlots
   const sharedSoldSlots = kitOptions.reduce((total, option) => total + option.vendidos, 0)
   const sharedAvailableSlots = Math.max(0, sharedCapacity - sharedSoldSlots)
-  const isEventAvailable = sharedAvailableSlots > 0
+  const [now, setNow] = useState(() => Date.now())
+  const unavailableLabel = getLotUnavailableLabel(selectedKit, sharedAvailableSlots, now)
+  const isEventAvailable = unavailableLabel === null
+
+  useEffect(() => {
+    if (!kitOptions.some(option => option.dataFim && option.viradaPorData !== false)) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [kitOptions])
   const kitColors = selectedKit.kitColors?.length ? selectedKit.kitColors : defaultKitColors
   const initialKitColor = kitColors[0]?.color ?? '#d7ff32'
   const documents = kit.documents ?? []
@@ -413,7 +428,8 @@ function RaceCard({
   useScrollLock(modal.isOpen)
 
   const modalPriceCategory = modal.isElderly ? '60+' : modal.gender
-  const modalKit = modal.kit ?? selectedKit
+  const modalKit = kitOptions.find(option => option.backendKitId === modal.kit?.backendKitId) ?? modal.kit ?? selectedKit
+  const modalUnavailableLabel = getLotUnavailableLabel(modalKit, sharedAvailableSlots, now)
   const modalBasePrice = getPrecoLote(modalKit, modalPriceCategory)
   const modalSiteFee = modalKit.kitOptions?.find(option => option.id === modalKit.backendKitId)?.siteFee ?? 0
   const modalPrice = cupomQuote
@@ -515,7 +531,7 @@ function RaceCard({
 
   const handleBuyClick = () => {
     if (!isFormValid) { showValidationError(); return }
-    if (!isEventAvailable) {
+    if (getLotUnavailableLabel(selectedKit, sharedAvailableSlots)) {
       setState(prev => ({
         ...prev,
         message: {
@@ -612,6 +628,16 @@ function RaceCard({
 
   const handleConfirmPurchase = async () => {
     if (isCheckoutLoading) return
+
+    const unavailable = getLotUnavailableLabel(modalKit, sharedAvailableSlots)
+    if (unavailable) {
+      setCheckoutError(unavailable === 'Finalizado'
+        ? 'O prazo de vendas deste lote terminou.'
+        : unavailable === 'Esgotado'
+          ? 'As inscrições deste lote estão esgotadas.'
+          : modalKit.motivoIndisponibilidade || 'Este kit não está disponível para compra.')
+      return
+    }
 
     if (!modal.distanceChoice) {
       setCheckoutError('Escolha a distância que você quer correr.')
@@ -914,7 +940,7 @@ function RaceCard({
           </ActionButton> */}
           <ActionButton type="button" $variant="buy" onClick={handleBuyClick} disabled={!isFormValid || !isEventAvailable}>
             <CreditCard size={18} />
-            {isEventAvailable ? 'Comprar Kit' : 'Indisponível'}
+            {unavailableLabel ?? 'Comprar Kit'}
           </ActionButton>
         </ButtonGroup>
 
@@ -1209,8 +1235,8 @@ function RaceCard({
             Se a página apresentar instabilidade, aguarde alguns instantes e tente novamente em alguns minutos.
           </FormHint>
 
-          <ConfirmButton type="button" onClick={handleConfirmPurchase} disabled={!isEventAvailable || isCheckoutLoading || retryCountdown > 0}>
-            {retryCountdown > 0 ? (
+          <ConfirmButton type="button" onClick={handleConfirmPurchase} disabled={modalUnavailableLabel !== null || isCheckoutLoading || retryCountdown > 0}>
+            {modalUnavailableLabel ? modalUnavailableLabel : retryCountdown > 0 ? (
               `Tente novamente em ${Math.floor(retryCountdown / 60)}:${String(retryCountdown % 60).padStart(2, '0')}`
             ) : (
               <><CreditCard size={18} />Ir para Pagamento</>
@@ -1314,7 +1340,7 @@ export default function RaceCards() {
             soldSlots: kit.soldSlots,
           }]
 
-      return configuredOptions.flatMap(option => {
+      return configuredOptions.flatMap<RaceKitWithStatus>(option => {
         const matchingStatuses = statuses.filter(status => status.id === option.id)
 
         if (matchingStatuses.length === 0) {
@@ -1359,6 +1385,8 @@ export default function RaceCards() {
         capacidade: status.capacidade,
         vagasRestantes: status.vagasRestantes,
         disponivel: status.disponivel,
+        dataFim: status.dataFim,
+        viradaPorData: status.viradaPorData,
         possuiPrecoPcdAtivo: status.possuiPrecoPcdAtivo,
         motivoIndisponibilidade: status.motivoIndisponibilidade,
         }))
