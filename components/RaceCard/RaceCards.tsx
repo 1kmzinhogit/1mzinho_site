@@ -944,13 +944,6 @@ function RaceCard({
           </ActionButton>
         </ButtonGroup>
 
-        {!isEventAvailable && selectedKit.motivoIndisponibilidade && (
-          <Message $type="error">
-            <AlertCircle size={16} />
-            {selectedKit.motivoIndisponibilidade}
-          </Message>
-        )}
-
         <DocumentButtonRow>
           <ActionButton
             type="button"
