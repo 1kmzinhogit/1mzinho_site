@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { CATEGORY_LABELS, distanceLabel, resolveCatalogDistance, catalogQuotaAvailability, type CatalogCategory, type CatalogConfig } from './catalogRules'
 import './catalogCard.css'
 
@@ -9,6 +9,7 @@ export type CatalogLotStatus = {
   motivoIndisponibilidade?: string; precos: Array<{ categoria: string; valor: number; vagasDisponiveis?: number | null }>
 }
 export type CatalogPurchase = {
+  numeroPeito?: number
   kitId: string; distanciaPersonalizada: string; categoria: CatalogCategory; cupom?: string
   nomePessoa: string; email: string; cpf: string; contato: string; dataNascimento: string
   nomeNaCamisa: string; corCamisa: string; numeroCamisa: string; equipe: string
@@ -22,10 +23,33 @@ type Props = {
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 export function CatalogCard({ config, preview = false, statuses = null, onCheckout, onQuote }: Props) {
+  const [bib, setBib] = useState('')
+  const [check, setCheck] = useState<{ key: string; available: boolean; message: string }>()
   const [kitId, setKitId] = useState(config.kits[0]?.id ?? '')
   const kit = config.kits.find(k => k.id === kitId) ?? config.kits[0]
   const [lotId, setLotId] = useState(kit?.lotes[0]?.id ?? '')
   const lot = kit?.lotes.find(l => l.id === lotId) ?? kit?.lotes.find(l => l.ativo) ?? kit?.lotes[0]
+  const chooseBib = config.modoNumeroPeito === 'ESCOLHA'
+  const bibKey = lot?.id + ':' + bib
+  const validBib = /^[0-9]{1,10}$/.test(bib) && Number(bib) > 0 && Number(bib) <= 2147483647
+  const checkedBib = check?.key === bibKey ? check : undefined
+  useEffect(() => {
+    if (!chooseBib || preview || !lot?.id || !validBib) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const query = new URLSearchParams({ kitId: lot.id, numeroPeito: String(Number(bib)) })
+        const response = await fetch('/api/catalogo/numero-peito?' + query, { cache: 'no-store', signal: controller.signal })
+        const data = await response.json()
+        if (!response.ok) throw new Error()
+        if (!controller.signal.aborted) setCheck({ key: bibKey, available: data.disponivel === true,
+          message: data.disponivel ? 'Disponível. A reserva ocorre ao iniciar o pagamento.' : 'Número indisponível. Escolha outro.' })
+      } catch {
+        if (!controller.signal.aborted) setCheck({ key: bibKey, available: false, message: 'Falha na consulta. Digite o número novamente.' })
+      }
+    }, 400)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [chooseBib, preview, lot?.id, validBib, bibKey, bib])
   const status = statuses?.find(s => s.id === lot?.id)
   const prices = preview ? lot?.precos.filter(p => p.ativo) ?? [] : status?.precos ?? []
   const [category, setCategory] = useState<CatalogCategory>('MASCULINO')
@@ -63,6 +87,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
     if (preview || !onCheckout || !kit || !lot || !selectedCategory || busy) return
     setError('')
     try {
+      if (chooseBib && !checkedBib?.available) throw new Error('Escolha um número de peito disponível.')
       const distanceValue = config.distancia.modo === 'FIXA' ? undefined : distance === 'outro' || config.distancia.modo === 'LIVRE' ? customDistance : distance
       const chosenDistance = resolveCatalogDistance(config, distanceValue)
       if (!available) throw new Error('Este lote não está disponível. Atualize a página.')
@@ -76,7 +101,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
       const birth = text('dataNascimento')
       if (birth > new Date().toISOString().slice(0, 10)) throw new Error('A data de nascimento não pode estar no futuro.')
       setBusy(true)
-      await onCheckout({ kitId: lot.id, distanciaPersonalizada: chosenDistance, categoria: selectedCategory,
+      await onCheckout({ ...(chooseBib ? { numeroPeito: Number(bib) } : {}), kitId: lot.id, distanciaPersonalizada: chosenDistance, categoria: selectedCategory,
         nomePessoa: text('nome'), email: text('email'), cpf, contato, dataNascimento: birth,
         nomeNaCamisa: text('nome').split(/\s+/)[0] ?? '',
         corCamisa: kit.incluiCamisa ? text('corCamisa') : 'NAO SE APLICA',
@@ -130,6 +155,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
       <p className="catalog-card__hint">{preview ? `${lot.capacidade} vagas no lote` : status ? `${status.vagasReservaveis} vagas disponíveis` : 'Consultando disponibilidade…'}</p>
       {needsQuota && <p className="catalog-card__hint">{selectedSlots ?? '…'} vagas {selectedRule?.grupoVagas ? `compartilhadas no grupo ${config.gruposVagas.find(group => group.id === selectedRule.grupoVagas)?.nome ?? ''}` : 'para esta categoria neste lote'}.</p>}
       <div className="catalog-card__price">{total === null ? 'Preço indisponível' : money(total)}<small> / inscrição</small></div>
+      <p className="catalog-card__hint">{chooseBib ? 'Escolha seu número de peito na inscrição.' : config.modoNumeroPeito === 'ENTREGA' ? 'A organização atribuirá seu número de peito na retirada do kit.' : 'Seu número de peito será o número da inscrição.'}</p>
       <p className="catalog-card__hint">{kit.taxaServico > 0 ? `Inclui ${money(kit.taxaServico)} de taxa.` : 'Sem taxa de serviço.'} {kit.incluiCamisa ? 'Inclui camisa.' : 'Não inclui camisa.'}</p>
       {!showForm ? <button type="button" className="catalog-card__action" disabled={!preview && (!available || total === null)} onClick={() => setShowForm(true)}>{preview ? 'Prévia da inscrição' : available ? 'Inscrever-se' : status?.motivoIndisponibilidade || 'Inscrição indisponível'}</button> : (
         <form className="catalog-card__form" onSubmit={submit}>
@@ -139,6 +165,11 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
           <label>CPF<input name="cpf" inputMode="numeric" required maxLength={14} disabled={busy || preview} /></label>
           <label>Telefone com DDD<input name="contato" type="tel" autoComplete="tel" required maxLength={16} disabled={busy || preview} /></label>
           <label>Data de nascimento<input name="dataNascimento" type="date" required max={new Date().toISOString().slice(0, 10)} disabled={busy || preview} /></label>
+          {chooseBib && <label>Número de peito
+            <input name="numeroPeito" required inputMode="numeric" pattern="[0-9]+" maxLength={10} value={bib} disabled={busy || preview}
+              onChange={e => { setBib(e.target.value); setCheck(undefined); setError('') }} />
+            <small role="status">{preview ? 'A disponibilidade será consultada no site.' : !bib ? 'Digite um número inteiro positivo.' : !validBib ? 'Número inválido.' : checkedBib?.message ?? 'Consultando disponibilidade…'}</small>
+          </label>}
           <label>Equipe (opcional)<input name="equipe" maxLength={160} disabled={busy || preview} /></label>
           {kit.incluiCamisa && <>
             <label>Tamanho da camisa<select name="numeroCamisa" required disabled={busy || preview}>{kit.tamanhos.map(s => <option key={s}>{s}</option>)}</select></label>
@@ -148,7 +179,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
           {coupon.trim() && <button type="button" className="catalog-card__secondary" disabled={busy || preview} onClick={() => void applyCoupon()}>{validQuote ? `Desconto aplicado: ${money(validQuote.descontoCupom)}` : 'Aplicar cupom'}</button>}
           <p className="catalog-card__hint">Confira kit, distância e total antes de continuar. O pagamento abre no Mercado Pago.</p>
           {error && <p className="catalog-card__error" role="alert">{error}</p>}
-          <button type="submit" className="catalog-card__action" disabled={busy || preview || !available}>{preview ? 'Pagamento desativado na prévia' : busy ? 'Processando…' : `Ir para pagamento${total === null ? '' : ` · ${money(total)}`}`}</button>
+          <button type="submit" className="catalog-card__action" disabled={busy || preview || !available || (chooseBib && !checkedBib?.available)}>{preview ? 'Pagamento desativado na prévia' : busy ? 'Processando…' : `Ir para pagamento${total === null ? '' : ` · ${money(total)}`}`}</button>
           <button type="button" className="catalog-card__secondary" disabled={busy} onClick={() => setShowForm(false)}>Voltar ao card</button>
         </form>
       )}
