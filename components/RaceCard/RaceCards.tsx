@@ -1,5 +1,6 @@
 'use client'
 
+import { useTeamSuggestions } from '@/hooks/useTeamSuggestions'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, AlertCircle, Zap, UserPlus, CreditCard, X, Calendar, FileText, ChevronDown, ExternalLink, Loader2, Share2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { raceKits } from '@/data/race-data'
@@ -382,6 +383,7 @@ function RaceCard({
     kit: null,
     userData: null,
   })
+  const suggestions = useTeamSuggestions(modal.kit?.raceName ?? '', modal.teamName)
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [retryCountdown, setRetryCountdown] = useState(0)
@@ -1190,13 +1192,15 @@ function RaceCard({
           </ShoeNumberInput> */}
 
           <TeamNameInput>
-            <Label>Nome da Equipe (opcional)</Label>
+            <Label>Equipe ou assessoria (opcional)</Label>
             <Input
               type="text"
               placeholder="Ex: Corredores do Bairro"
+              list={suggestions.id}
               value={modal.teamName}
               onChange={e => setModal(prev => ({ ...prev, teamName: e.target.value }))}
             />
+            {suggestions.options}
           </TeamNameInput>
 
           {includesShirt && (

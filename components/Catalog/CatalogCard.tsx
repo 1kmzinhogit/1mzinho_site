@@ -1,5 +1,6 @@
 'use client'
 
+import { useTeamSuggestions } from '@/hooks/useTeamSuggestions'
 import { useEffect, useState, type FormEvent } from 'react'
 import { CATEGORY_LABELS, distanceLabel, resolveCatalogDistance, catalogQuotaAvailability, type CatalogCategory, type CatalogConfig } from './catalogRules'
 import './catalogCard.css'
@@ -60,6 +61,8 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   const [distance, setDistance] = useState('')
   const [customDistance, setCustomDistance] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [team, setTeam] = useState('')
+  const suggestions = useTeamSuggestions(preview || !showForm ? '' : config.nome, team)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [coupon, setCoupon] = useState('')
@@ -170,7 +173,10 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
               onChange={e => { setBib(e.target.value); setCheck(undefined); setError('') }} />
             <small role="status">{preview ? 'A disponibilidade será consultada no site.' : !bib ? 'Digite um número inteiro positivo.' : !validBib ? 'Número inválido.' : checkedBib?.message ?? 'Consultando disponibilidade…'}</small>
           </label>}
-          <label>Equipe (opcional)<input name="equipe" maxLength={160} disabled={busy || preview} /></label>
+          <label>Equipe ou assessoria (opcional)
+            <input name="equipe" list={suggestions.id} onChange={e => setTeam(e.target.value)} placeholder="Digite ou escolha uma sugestão" maxLength={160} disabled={busy || preview} />
+            {suggestions.options}
+          </label>
           {kit.incluiCamisa && <>
             <label>Tamanho da camisa<select name="numeroCamisa" required disabled={busy || preview}>{kit.tamanhos.map(s => <option key={s}>{s}</option>)}</select></label>
             <label>Cor da camisa<select name="corCamisa" required disabled={busy || preview}>{kit.cores.map(c => <option key={c.cor} value={c.nome}>{c.nome}</option>)}</select></label>
