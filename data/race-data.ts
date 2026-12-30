@@ -24,6 +24,7 @@ export const raceKits: RaceKit[] = [
     distance: 'virtual',
     price: 45.00,
     lot: 1,
+    sharedLotId: 'desafio-silvetes-2027-etapa-mensal',
     lotLabel: 'Etapa mensal',
     availableSlots: 100,
     soldSlots: 0,
@@ -39,6 +40,7 @@ export const raceKits: RaceKit[] = [
     containGalleryImages: ['/images/medals/medalha_800x1000.webp'],
     includesShirt: false,
     kitOptions: [
+      { id: 'desafio-silvetes-2027-etapa-mensal', label: 'Etapa mensal', price: 45, includesShirt: false, siteFee: 5, lot: 1, availableSlots: 0 },
       { id: 'desafio-silvetes-2027-25-km', label: '25 km', price: 50.00, includesShirt: false, siteFee: 0, lot: 1, availableSlots: 100, soldSlots: 0 },
       { id: 'desafio-silvetes-2027-50-km', label: '50 km', price: 50.00, includesShirt: false, siteFee: 0, lot: 1, availableSlots: 100, soldSlots: 0 },
       { id: 'desafio-silvetes-2027-100-km', label: '100 km', price: 50.00, includesShirt: false, siteFee: 0, lot: 1, availableSlots: 100, soldSlots: 0 },

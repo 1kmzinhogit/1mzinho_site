@@ -318,7 +318,7 @@ function RaceCard({
   const selectedKit = kitOptions.find(option => option.backendKitId === selectedKitId) ?? kitOptions[0] ?? kit
   const sharedCapacity = kit.availableSlots
   const sharedSoldSlots = kitOptions.reduce((total, option) => total + option.vendidos, 0)
-  const sharedAvailableSlots = Math.max(0, sharedCapacity - sharedSoldSlots)
+  const sharedAvailableSlots = kit.sharedLotId ? selectedKit.vagasRestantes : Math.max(0, sharedCapacity - sharedSoldSlots)
   const [now, setNow] = useState(() => Date.now())
   const unavailableLabel = getLotUnavailableLabel(selectedKit, sharedAvailableSlots, now)
   const isEventAvailable = unavailableLabel === null
@@ -438,7 +438,7 @@ function RaceCard({
     ? formatCurrency(cupomQuote.total)
     : formatCurrency(modalBasePrice === null ? null : modalBasePrice + modalSiteFee)
   const checkoutKitId = !isFixedDistanceRace && modal.distanceChoice && modal.distanceChoice !== 'outro'
-    ? `${modal.kit?.id ?? kit.id}-${modal.distanceChoice}-km`
+    ? `${modal.kit?.shareSlug ?? kit.shareSlug}-${modal.distanceChoice}-km`
     : modal.kit?.backendKitId
 
   useEffect(() => {
@@ -812,7 +812,7 @@ function RaceCard({
 
         <LotInfo>
           <LotBadge>
-            Lote disponível: {sharedAvailableSlots} {sharedAvailableSlots === 1 ? 'vaga' : 'vagas'}
+            {kit.sharedLotId && !kit.capacidade ? 'Consultando vagas…' : <>Lote disponível: {sharedAvailableSlots} {sharedAvailableSlots === 1 ? 'vaga' : 'vagas'}</>}
           </LotBadge>
           {kit.organizer && (
             <OrganizerInfo>
@@ -940,9 +940,9 @@ function RaceCard({
               <><UserPlus size={18} />Inscrever</>
             )}
           </ActionButton> */}
-          <ActionButton type="button" $variant="buy" onClick={handleBuyClick} disabled={!isFormValid || !isEventAvailable}>
+          <ActionButton type="button" $variant="buy" onClick={handleBuyClick} disabled={!isEventAvailable || (!kit.sharedLotId && !isFormValid)}>
             <CreditCard size={18} />
-            {unavailableLabel ?? 'Comprar Kit'}
+            {kit.sharedLotId && !kit.capacidade ? 'Aguardando lote' : unavailableLabel ?? 'Comprar Kit'}
           </ActionButton>
         </ButtonGroup>
 
@@ -1338,6 +1338,8 @@ export default function RaceCards() {
           }]
 
       return configuredOptions.flatMap<RaceKitWithStatus>(option => {
+        // Distances are checkout aliases for one shared lot.
+        if (kit.sharedLotId && option.id !== kit.sharedLotId) return []
         const matchingStatuses = statuses.filter(status => status.id === option.id)
 
         if (matchingStatuses.length === 0) {
@@ -1370,7 +1372,7 @@ export default function RaceCards() {
         return matchingStatuses.map(status => ({
         ...kit,
         shareSlug: kit.id,
-        id: status.id,
+        id: kit.sharedLotId ? kit.id : status.id,
         distance: status.distance || kit.distance,
         backendKitId: status.id,
         backendLotLabel: status.lotLabel,

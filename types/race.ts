@@ -39,6 +39,7 @@ export interface RaceKit {
   distance: RaceDistance
   price: number
   lot: number
+  sharedLotId?: string
   lotLabel?: string
   availableSlots: number
   soldSlots?: number // vagas já vendidas (para calcular % do lote)
