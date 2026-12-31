@@ -127,6 +127,7 @@ function validarPayloadApi(payload: ApiCheckoutPayload) {
 function criarPayloadApi(dados: FrontendCheckoutPayload): ApiCheckoutPayload {
   const kitId = dados.kitId?.trim() ?? ''
   const kit = buscarKitLocal(kitId)
+  if (!kit) throw new Error('Inscrições indisponíveis para esta corrida.')
   const includesShirt = kitIncluiCamisa(kit, kitId)
   const nomePessoa = dados.user?.name?.trim() ?? ''
 

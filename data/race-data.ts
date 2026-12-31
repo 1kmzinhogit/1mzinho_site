@@ -1,6 +1,8 @@
 import type { RaceKit, Sponsor } from '@/types/race'
 
-export const raceKits: RaceKit[] = [
+export const raceKits: RaceKit[] = []
+
+export const pastRaceKits: RaceKit[] = [
   {
     id: 'km-solidario-2026',
     raceName: 'KM SOLIDÁRIO',
@@ -18,9 +20,6 @@ export const raceKits: RaceKit[] = [
       { id: 'km-solidario-2026-lote-unico', label: 'Lote único', price: 10, siteFee: 0, includesShirt: false, lot: 1, availableSlots: 1000, soldSlots: 0 },
     ],
   },
-]
-
-export const pastRaceKits: RaceKit[] = [
   {
     id: 'desafio-silvetes-2027',
     raceName: 'Desafio Silvetes 2027',

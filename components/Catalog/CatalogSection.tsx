@@ -51,9 +51,9 @@ export default function CatalogSection() {
     if (!response.ok) throw new Error(payload.erro ?? 'Cupom inválido.')
     return payload
   }
-  if (!events.length && !error) return null
-  return <section className="catalog-section" aria-labelledby="catalog-heading"><div className="catalog-section__container">
-    <h2 id="catalog-heading">Próximas corridas</h2><p>Escolha seu evento, percurso e kit.</p>
+
+  return <section id="corridas" className="catalog-section" aria-labelledby="catalog-heading"><div className="catalog-section__container">
+    <h2 id="catalog-heading">Próximas corridas</h2><p>{events.length ? 'Escolha seu evento, percurso e kit.' : error ? null : statuses ? 'Nenhuma corrida disponível no momento.' : 'Carregando corridas...'}</p>
     {error && <div className="catalog-section__error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Tentar novamente</button></div>}
     <div className="catalog-section__grid">{events.map(event => <div key={event.id}>
       <CatalogCard key={`${event.id}:${event.versao}`} config={event.config} version={event.versao} statuses={statuses} onCheckout={checkout} onQuote={quote} />
