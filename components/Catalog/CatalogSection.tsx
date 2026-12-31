@@ -57,7 +57,6 @@ export default function CatalogSection() {
     {error && <div className="catalog-section__error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Tentar novamente</button></div>}
     <div className="catalog-section__grid">{events.map(event => <div key={event.id}>
       <CatalogCard key={`${event.id}:${event.versao}`} config={event.config} statuses={statuses} onCheckout={checkout} onQuote={quote} />
-      <a className="catalog-section__share" href={`/corrida/${event.config.slug}`}>Link desta corrida</a>
     </div>)}</div>
   </div></section>
 }

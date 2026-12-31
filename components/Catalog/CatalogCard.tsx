@@ -1,7 +1,8 @@
 'use client'
 
 import { useTeamSuggestions } from '@/hooks/useTeamSuggestions'
-import { useEffect, useState, type FormEvent } from 'react'
+import { ChevronDown, CreditCard, FileText, Share2, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CATEGORY_LABELS, distanceLabel, resolveCatalogDistance, catalogQuotaAvailability, type CatalogCategory, type CatalogConfig } from './catalogRules'
 import './catalogCard.css'
 
@@ -28,7 +29,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   const [check, setCheck] = useState<{ key: string; available: boolean; message: string }>()
   const [kitId, setKitId] = useState(config.kits[0]?.id ?? '')
   const kit = config.kits.find(k => k.id === kitId) ?? config.kits[0]
-  const [lotId, setLotId] = useState(kit?.lotes[0]?.id ?? '')
+  const [lotId, setLotId] = useState(kit?.lotes.find(l => l.ativo)?.id ?? kit?.lotes[0]?.id ?? '')
   const lot = kit?.lotes.find(l => l.id === lotId) ?? kit?.lotes.find(l => l.ativo) ?? kit?.lotes[0]
   const chooseBib = config.modoNumeroPeito === 'ESCOLHA'
   const bibKey = lot?.id + ':' + bib
@@ -60,7 +61,23 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   const image = config.imagens[imageIndex % Math.max(1, config.imagens.length)]
   const [distance, setDistance] = useState('')
   const [customDistance, setCustomDistance] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
   const [showForm, setShowForm] = useState(false)
+  const [documentsOpen, setDocumentsOpen] = useState(false)
+  const [shareMessage, setShareMessage] = useState('')
+  async function share() {
+    if (preview) return
+    const url = new URL('/corrida/' + encodeURIComponent(config.slug), window.location.origin).href
+    try {
+      if (navigator.share) await navigator.share({ title: config.nome, url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setShareMessage('Link copiado!')
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) setShareMessage(url)
+    }
+  }
   const [team, setTeam] = useState('')
   const suggestions = useTeamSuggestions(preview || !showForm ? '' : config.nome, team)
   const [busy, setBusy] = useState(false)
@@ -76,6 +93,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   const selectedRule = lot.precos.find(p => p.categoria === selectedCategory)
   const needsQuota = selectedRule && (selectedRule.limiteVagas !== null || selectedRule.grupoVagas !== null)
   const available = preview ? lot.ativo : Boolean(status?.disponivel && status.vagasReservaveis > 0 && (!needsQuota || (selectedSlots !== undefined && selectedSlots !== null && selectedSlots > 0)))
+  const hasOpenLot = config.kits.some(k => k.lotes.some(l => statuses?.some(s => s.id === l.id && s.disponivel && s.vagasReservaveis > 0)))
   const total = validQuote?.total ?? (price === undefined ? null : price + kit.taxaServico)
 
   async function applyCoupon() {
@@ -87,6 +105,12 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!showForm) {
+      if (busy || (!preview && !hasOpenLot)) return
+      dialog.current?.showModal()
+      setShowForm(true)
+      return
+    }
     if (preview || !onCheckout || !kit || !lot || !selectedCategory || busy) return
     setError('')
     try {
@@ -115,7 +139,6 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   }
   return (
     <article className="catalog-card" id={`corrida-${config.slug}`}>
-      {preview && <span className="catalog-card__preview">Prévia</span>}
       <div className="catalog-card__distance">{distanceLabel(config)}</div>
       {image ? <div className="catalog-card__banner">
         <img src={image.arquivo.url} alt={image.alt || config.nome} style={{ objectFit: image.ajuste }} />
@@ -129,67 +152,94 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
       <p className="catalog-card__description">{config.descricao || 'A descrição da corrida aparecerá aqui.'}</p>
       {config.observacoes && <div className="catalog-card__notes"><strong>Observações</strong><p>{config.observacoes}</p></div>}
       <div className="catalog-card__details">
+        <span className="catalog-card__badge">{preview || status ? 'Lote disponível: ' + (preview ? lot.capacidade : status?.vagasReservaveis) + ' vagas' : 'Consultando disponibilidade…'}</span>
         <strong>{config.modalidade === 'VIRTUAL' ? 'Corrida virtual' : 'Corrida presencial'}</strong>
         {config.local && <span>{config.local}</span>}
         {(config.data || config.hora) && <span>{config.data.split('-').reverse().join('/')}{config.hora && ` às ${config.hora}`}</span>}
         {config.organizador && <span>Organização: {config.organizador}</span>}
         {config.equipe && <span>Equipe: {config.equipe}</span>}
       </div>
-      <div className="catalog-card__choices">
-        <label>Kit<select value={kit.id} onChange={e => { setKitId(e.target.value); setError(''); setQuote(null) }} disabled={busy}>
-          {config.kits.map(k => <option key={k.id} value={k.id}>{k.nome || 'Kit sem nome'}</option>)}
-        </select></label>
-        <label>Lote<select value={lot.id} onChange={e => { setLotId(e.target.value); setError('') }} disabled={busy}>
-          {kit.lotes.map(l => <option key={l.id} value={l.id}>{l.nome || 'Lote sem nome'}{!l.ativo ? ' (inativo)' : ''}</option>)}
-        </select></label>
-        <label>Categoria<select value={selectedCategory ?? ''} disabled={busy || !prices.length} onChange={e => setCategory(e.target.value as CatalogCategory)}>
-          {!prices.length && <option value="">Sem preços disponíveis</option>}
-          {prices.map(p => <option key={p.categoria} value={p.categoria}>{CATEGORY_LABELS[p.categoria as CatalogCategory] ?? p.categoria}{categorySlots(p.categoria) !== null && categorySlots(p.categoria) !== undefined ? ` · ${categorySlots(p.categoria)} vagas` : ''}</option>)}
-        </select></label>
-        {config.distancia.modo === 'FIXA' ? <p className="catalog-card__hint">Percurso fixo de {config.distancia.fixaKm} km.</p> : <>
-          {config.distancia.modo === 'LISTA' && <label>Qual distância você quer correr?<select value={distance} onChange={e => setDistance(e.target.value)} disabled={busy}>
-            <option value="">Selecione a distância</option>
-            {config.distancia.opcoesKm.map(km => <option key={km} value={km}>{km} km</option>)}
-            {config.distancia.permitirOutra && <option value="outro">Outro percurso</option>}
-          </select></label>}
-          {(config.distancia.modo === 'LIVRE' || distance === 'outro') && <label>Distância em km<input type="number" inputMode="decimal" step="0.001" min={config.distancia.minimoKm} max={config.distancia.maximoKm} value={customDistance} onChange={e => setCustomDistance(e.target.value)} disabled={busy} placeholder={`${config.distancia.minimoKm} a ${config.distancia.maximoKm} km`} /></label>}
-        </>}
-      </div>
-      <p className="catalog-card__hint">{preview ? `${lot.capacidade} vagas no lote` : status ? `${status.vagasReservaveis} vagas disponíveis` : 'Consultando disponibilidade…'}</p>
-      {needsQuota && <p className="catalog-card__hint">{selectedSlots ?? '…'} vagas {selectedRule?.grupoVagas ? `compartilhadas no grupo ${config.gruposVagas.find(group => group.id === selectedRule.grupoVagas)?.nome ?? ''}` : 'para esta categoria neste lote'}.</p>}
-      <div className="catalog-card__price">{total === null ? 'Preço indisponível' : money(total)}<small> / inscrição</small></div>
-      <p className="catalog-card__hint">{chooseBib ? 'Escolha seu número de peito na inscrição.' : config.modoNumeroPeito === 'ENTREGA' ? 'A organização atribuirá seu número de peito na retirada do kit.' : 'Seu número de peito será o número da inscrição.'}</p>
-      <p className="catalog-card__hint">{kit.taxaServico > 0 ? `Inclui ${money(kit.taxaServico)} de taxa.` : 'Sem taxa de serviço.'} {kit.incluiCamisa ? 'Inclui camisa.' : 'Não inclui camisa.'}</p>
-      {!showForm ? <button type="button" className="catalog-card__action" disabled={!preview && (!available || total === null)} onClick={() => setShowForm(true)}>{preview ? 'Prévia da inscrição' : available ? 'Inscrever-se' : status?.motivoIndisponibilidade || 'Inscrição indisponível'}</button> : (
-        <form className="catalog-card__form" onSubmit={submit}>
-          <label>Nome completo<input name="nome" autoComplete="name" required maxLength={160} disabled={busy || preview} /></label>
-          <label>E-mail<input name="email" type="email" autoComplete="email" required maxLength={200} disabled={busy || preview} /></label>
-          <label>Confirme o e-mail<input name="confirmEmail" type="email" required disabled={busy || preview} /></label>
-          <label>CPF<input name="cpf" inputMode="numeric" required maxLength={14} disabled={busy || preview} /></label>
-          <label>Telefone com DDD<input name="contato" type="tel" autoComplete="tel" required maxLength={16} disabled={busy || preview} /></label>
-          <label>Data de nascimento<input name="dataNascimento" type="date" required max={new Date().toISOString().slice(0, 10)} disabled={busy || preview} /></label>
-          {chooseBib && <label>Número de peito
-            <input name="numeroPeito" required inputMode="numeric" pattern="[0-9]+" maxLength={10} value={bib} disabled={busy || preview}
-              onChange={e => { setBib(e.target.value); setCheck(undefined); setError('') }} />
-            <small role="status">{preview ? 'A disponibilidade será consultada no site.' : !bib ? 'Digite um número inteiro positivo.' : !validBib ? 'Número inválido.' : checkedBib?.message ?? 'Consultando disponibilidade…'}</small>
-          </label>}
-          <label>Equipe ou assessoria (opcional)
-            <input name="equipe" list={suggestions.id} onChange={e => setTeam(e.target.value)} placeholder="Digite ou escolha uma sugestão" maxLength={160} disabled={busy || preview} />
-            {suggestions.options}
-          </label>
-          {kit.incluiCamisa && <>
-            <label>Tamanho da camisa<select name="numeroCamisa" required disabled={busy || preview}>{kit.tamanhos.map(s => <option key={s}>{s}</option>)}</select></label>
-            <label>Cor da camisa<select name="corCamisa" required disabled={busy || preview}>{kit.cores.map(c => <option key={c.cor} value={c.nome}>{c.nome}</option>)}</select></label>
-          </>}
-          <label>Cupom (opcional)<input value={coupon} onChange={e => setCoupon(e.target.value)} maxLength={40} disabled={busy || preview} /></label>
-          {coupon.trim() && <button type="button" className="catalog-card__secondary" disabled={busy || preview} onClick={() => void applyCoupon()}>{validQuote ? `Desconto aplicado: ${money(validQuote.descontoCupom)}` : 'Aplicar cupom'}</button>}
-          <p className="catalog-card__hint">Confira kit, distância e total antes de continuar. O pagamento abre no Mercado Pago.</p>
-          {error && <p className="catalog-card__error" role="alert">{error}</p>}
-          <button type="submit" className="catalog-card__action" disabled={busy || preview || !available || (chooseBib && !checkedBib?.available)}>{preview ? 'Pagamento desativado na prévia' : busy ? 'Processando…' : `Ir para pagamento${total === null ? '' : ` · ${money(total)}`}`}</button>
-          <button type="button" className="catalog-card__secondary" disabled={busy} onClick={() => setShowForm(false)}>Voltar ao card</button>
-        </form>
-      )}
-      {config.documentos.length > 0 && <div className="catalog-card__documents">{config.documentos.map(doc => <a key={doc.arquivo.id} href={doc.arquivo.url} target="_blank" rel="noopener noreferrer">{doc.titulo} ↗</a>)}</div>}
+      <div className="catalog-card__price">{total === null ? 'Preço indisponível' : money(total)}<small> / kit</small></div>
+      <form className="catalog-card__form" onSubmit={submit}>
+        <label>Nome completo<input placeholder="Seu nome completo" name="nome" autoComplete="name" required maxLength={160} disabled={busy || preview} /></label>
+        <label>E-mail *<input placeholder="seu@email.com" name="email" type="email" autoComplete="email" required maxLength={200} disabled={busy || preview} /></label>
+        <small>Use um e-mail que você acessa normalmente. Ele será necessário para consultar sua inscrição, receber o comprovante e solicitar reembolso, se necessário.</small>
+        <label>Confirmar e-mail *<input placeholder="Digite o e-mail novamente" name="confirmEmail" type="email" required disabled={busy || preview} /></label>
+        <label>CPF<input placeholder="000.000.000-00" name="cpf" inputMode="numeric" required maxLength={14} disabled={busy || preview} /></label>
+        <label>Data de nascimento<input name="dataNascimento" type="date" required max={new Date().toISOString().slice(0, 10)} disabled={busy || preview} /></label>
+        <label>Telefone / WhatsApp<input placeholder="(00) 00000-0000" name="contato" type="tel" autoComplete="tel" required maxLength={16} disabled={busy || preview} /></label>
+        <button type="submit" className="catalog-card__buy" disabled={busy || (!preview && !hasOpenLot)}>
+          <CreditCard size={18} />{preview || hasOpenLot ? 'Comprar Kit' : status?.motivoIndisponibilidade || 'Inscrição indisponível'}
+        </button>
+        <div className="catalog-card__row">
+          <button type="button" onClick={share} aria-disabled={preview} title={preview ? 'Compartilhamento disponível após publicar' : undefined}><Share2 size={18} />Compartilhar</button>
+          {config.documentos.length > 0 && <button type="button" aria-expanded={documentsOpen} onClick={() => setDocumentsOpen(!documentsOpen)}>
+            <FileText size={18} />PDFs<ChevronDown size={16} />
+          </button>}
+        </div>
+        {shareMessage && <span role="status">{shareMessage}</span>}
+        {documentsOpen && <div className="catalog-card__documents">{config.documentos.map(doc => <a key={doc.arquivo.id} href={doc.arquivo.url} target="_blank" rel="noopener noreferrer">{doc.titulo} ↗</a>)}</div>}
+        <dialog ref={dialog} aria-label="Comprar Kit" onCancel={event => { if (busy) event.preventDefault() }} onClose={() => { setShowForm(false); setError('') }}>
+          <button type="button" className="catalog-card__close" aria-label="Fechar" disabled={busy} onClick={() => dialog.current?.close()}><X /></button>
+          <h3>{config.nome || 'Comprar Kit'}</h3>
+          <fieldset disabled={!showForm}>
+            <strong>{total === null ? 'Preço indisponível' : money(total) + ' / kit'}</strong>
+            <div className="catalog-card__choices">
+              <strong>Escolha seu kit</strong>
+              <div className="catalog-card__options">
+                {config.kits.map(k => <button type="button" key={k.id} disabled={busy} aria-pressed={kit.id === k.id}
+                  onClick={() => { setKitId(k.id); setLotId(k.lotes.find(l => l.ativo)?.id ?? k.lotes[0]?.id ?? ''); setError(''); setQuote(null) }}>
+                  {k.nome || 'Kit sem nome'}
+                </button>)}
+              </div>
+              {kit.lotes.length > 1 ? <label>Lote<select value={lot.id} onChange={e => { setLotId(e.target.value); setError('') }} disabled={busy}>
+                {kit.lotes.map(l => <option key={l.id} value={l.id}>{l.nome || 'Lote sem nome'}{!l.ativo ? ' (inativo)' : ''}</option>)}
+              </select></label> : <span>{lot.nome}</span>}
+              <strong>Categoria</strong>
+              <div className="catalog-card__options" role="group" aria-label="Categoria">
+                {!prices.length && <span>Sem preços disponíveis</span>}
+                {prices.map(p => <button key={p.categoria} type="button" disabled={busy}
+                  aria-pressed={selectedCategory === p.categoria} onClick={() => { setCategory(p.categoria as CatalogCategory); setError('') }}>
+                  {CATEGORY_LABELS[p.categoria as CatalogCategory] ?? p.categoria}
+                  <span>{money(p.valor + kit.taxaServico)}{categorySlots(p.categoria) != null && ' · ' + categorySlots(p.categoria) + ' vagas'}</span>
+                </button>)}
+              </div>
+              {config.distancia.modo !== 'FIXA' && <>
+                {config.distancia.modo === 'LISTA' && <label>Qual distância você quer correr?<select value={distance} onChange={e => setDistance(e.target.value)} disabled={busy}>
+                  <option value="">Selecione a distância</option>
+                  {config.distancia.opcoesKm.map(km => <option key={km} value={km}>{km} km</option>)}
+                  {config.distancia.permitirOutra && <option value="outro">Outro percurso</option>}
+                </select></label>}
+                {(config.distancia.modo === 'LIVRE' || distance === 'outro') && <label>Distância em km<input type="number" inputMode="decimal" step="0.001" min={config.distancia.minimoKm} max={config.distancia.maximoKm} value={customDistance} onChange={e => setCustomDistance(e.target.value)} disabled={busy} placeholder={`${config.distancia.minimoKm} a ${config.distancia.maximoKm} km`} /></label>}
+              </>}
+            </div>
+            <p className="catalog-card__hint">{preview ? `${lot.capacidade} vagas no lote` : status ? `${status.vagasReservaveis} vagas disponíveis` : 'Consultando disponibilidade…'}</p>
+            {needsQuota && <p className="catalog-card__hint">{selectedSlots ?? '…'} vagas {selectedRule?.grupoVagas ? `compartilhadas no grupo ${config.gruposVagas.find(group => group.id === selectedRule.grupoVagas)?.nome ?? ''}` : 'para esta categoria neste lote'}.</p>}
+            <p className="catalog-card__hint">{chooseBib ? 'Escolha seu número de peito na inscrição.' : config.modoNumeroPeito === 'ENTREGA' ? 'A organização atribuirá seu número de peito na retirada do kit.' : 'Seu número de peito será o número da inscrição.'}</p>
+            <p className="catalog-card__hint">{kit.taxaServico > 0 ? `Inclui ${money(kit.taxaServico)} de taxa.` : 'Sem taxa de serviço.'} {kit.incluiCamisa ? 'Inclui camisa.' : 'Não inclui camisa.'}</p>
+            {chooseBib && <label>Número de peito
+              <input name="numeroPeito" required inputMode="numeric" pattern="[0-9]+" maxLength={10} value={bib} disabled={busy || preview}
+                onChange={e => { setBib(e.target.value); setCheck(undefined); setError('') }} />
+              <small role="status">{preview ? 'A disponibilidade será consultada no site.' : !bib ? 'Digite um número inteiro positivo.' : !validBib ? 'Número inválido.' : checkedBib?.message ?? 'Consultando disponibilidade…'}</small>
+            </label>}
+            <label>Equipe ou assessoria (opcional)
+              <input name="equipe" list={suggestions.id} onChange={e => setTeam(e.target.value)} placeholder="Digite ou escolha uma sugestão" maxLength={160} disabled={busy || preview} />
+              {suggestions.options}
+            </label>
+            {kit.incluiCamisa && <>
+              <label>Tamanho da camisa<select name="numeroCamisa" required disabled={busy || preview}>{kit.tamanhos.map(s => <option key={s}>{s}</option>)}</select></label>
+              <label>Cor da camisa<select name="corCamisa" required disabled={busy || preview}>{kit.cores.map(c => <option key={c.cor} value={c.nome}>{c.nome}</option>)}</select></label>
+            </>}
+            <label>Cupom (opcional)<input value={coupon} onChange={e => setCoupon(e.target.value)} maxLength={40} disabled={busy || preview} /></label>
+            {coupon.trim() && <button type="button" className="catalog-card__secondary" disabled={busy || preview} onClick={() => void applyCoupon()}>{validQuote ? `Desconto aplicado: ${money(validQuote.descontoCupom)}` : 'Aplicar cupom'}</button>}
+            <p className="catalog-card__hint">Confira kit, distância e total antes de continuar. O pagamento abre no Mercado Pago.</p>
+            {!preview && !available && <p role="status">{status?.motivoIndisponibilidade || 'Inscrição indisponível para esta opção.'}</p>}
+            {error && <p className="catalog-card__error" role="alert">{error}</p>}
+            <button type="submit" className="catalog-card__action" disabled={busy || preview || !available || (chooseBib && !checkedBib?.available)}>{preview ? 'Pagamento desativado na prévia' : busy ? 'Processando…' : `Ir para pagamento${total === null ? '' : ` · ${money(total)}`}`}</button>
+            <button type="button" className="catalog-card__secondary" disabled={busy} onClick={() => dialog.current?.close()}>Voltar ao card</button>
+          </fieldset>
+        </dialog>
+      </form>
     </article>
   )
 }
