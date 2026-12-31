@@ -1,3 +1,4 @@
+import { nationalPhone } from '@/lib/phone'
 import { NextResponse } from 'next/server'
 import { raceKits } from '@/data/race-data'
 import type { RaceKit } from '@/types/race'
@@ -132,7 +133,7 @@ function criarPayloadApi(dados: FrontendCheckoutPayload): ApiCheckoutPayload {
   const payload: ApiCheckoutPayload = {
     kitId,
     cpf: onlyDigits(dados.user?.cpf),
-    contato: onlyDigits(dados.user?.phone),
+    contato: nationalPhone(dados.user?.phone ?? ''),
     email: dados.user?.email?.trim() ?? '',
     nomeNaCamisa: criarNomeNaCamisa(nomePessoa),
     dataNascimento: dados.user?.dataNascimento ?? '',

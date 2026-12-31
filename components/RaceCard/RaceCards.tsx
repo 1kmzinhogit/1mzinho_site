@@ -3,6 +3,7 @@
 import { useTeamSuggestions } from '@/hooks/useTeamSuggestions'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, AlertCircle, Zap, UserPlus, CreditCard, X, Calendar, FileText, ChevronDown, ExternalLink, Loader2, Share2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { displayPhone, nationalPhone } from '@/lib/phone'
 import { raceKits } from '@/data/race-data'
 import { getLotUnavailableLabel } from '@/lib/lot-availability'
 import type { RaceKit, ShirtSize, GenderCategory } from '@/types/race'
@@ -456,11 +457,11 @@ function RaceCard({
       .replace(/(\d{3})(\d{1,2})/, '$1-$2')
       .replace(/(-\d{2})\d+?$/, '$1')
 
-  const formatPhone = (value: string) =>
-    value.replace(/\D/g, '')
-      .replace(/(\d{2})(\d)/, '($1) $2')
-      .replace(/(\d{5})(\d)/, '$1-$2')
-      .replace(/(-\d{4})\d+?$/, '$1')
+  const formatPhone = (value: string) => {
+    const digits = value.replace(/\D/g, '')
+    if (value.trimStart().startsWith('+') || digits.length > 11) return value
+    return digits.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2')
+  }
 
   const formatBirthDate = (value: string) =>
     value.replace(/\D/g, '')
@@ -502,7 +503,7 @@ function RaceCard({
     doEmailsMatch &&
     Boolean(state.dataNascimento) &&
     state.cpf.replace(/\D/g, '').length === 11 &&
-    state.phone.replace(/\D/g, '').length >= 10
+    Boolean(nationalPhone(state.phone))
 
   const showValidationError = () =>
     setState(prev => ({
@@ -568,7 +569,7 @@ function RaceCard({
         name: state.name,
         email: normalizedEmail,
         cpf: state.cpf,
-        phone: state.phone,
+        phone: nationalPhone(state.phone),
         dataNascimento: state.dataNascimento,
       },
     })
@@ -921,8 +922,12 @@ function RaceCard({
             type="text"
             placeholder="(00) 00000-0000"
             value={state.phone}
-            onChange={e => setState(prev => ({ ...prev, phone: formatPhone(e.target.value) }))}
-            maxLength={15}
+            onChange={e => {
+              const phone = formatPhone(e.currentTarget.value)
+              setState(prev => ({ ...prev, phone }))
+            }}
+            onBlur={() => setState(prev => ({ ...prev, phone: displayPhone(prev.phone) }))}
+            maxLength={30}
           />
         </FormGroup>
 

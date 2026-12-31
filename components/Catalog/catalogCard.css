@@ -60,3 +60,11 @@
 .catalog-card__options button span { display:block; margin-top:.25rem; color:#d7ff32; font-size:.8rem; }
 .catalog-card dialog fieldset>strong { color:#d7ff32; font-size:1.4rem; }
 .catalog-card__form>label input { min-width:0; }
+
+.catalog-card__breakdown { display:block; font-size:.88rem; font-weight:500; color:rgba(255,255,255,.82); line-height:1.5; }
+.catalog-card__coupon { display:flex; align-items:stretch; gap:.5rem; }
+.catalog-card__coupon input { flex:1; min-width:0; }
+.catalog-card__coupon button { padding:.75rem 1rem; border:0; border-radius:10px; background:#d7ff32; color:#081638; font:inherit; font-size:.9rem; font-weight:700; cursor:pointer; }
+.catalog-card__coupon button:disabled { opacity:.55; }
+.catalog-card__coupon button.catalog-card__remove { background:#081638; border:1px solid #ffffff73; color:white; }
+.catalog-card .catalog-card__discount { color:#d7ff32; font-size:.9rem; }

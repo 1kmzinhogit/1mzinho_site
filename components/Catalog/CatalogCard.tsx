@@ -4,6 +4,7 @@ import { useTeamSuggestions } from '@/hooks/useTeamSuggestions'
 import { ChevronDown, CreditCard, FileText, Share2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CATEGORY_LABELS, distanceLabel, resolveCatalogDistance, catalogQuotaAvailability, type CatalogCategory, type CatalogConfig } from './catalogRules'
+import { displayPhone, nationalPhone } from '@/lib/phone'
 import './catalogCard.css'
 
 export type CatalogLotStatus = {
@@ -83,6 +84,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [coupon, setCoupon] = useState('')
+  const [applying, setApplying] = useState(false)
   const [quote, setQuote] = useState<(CatalogQuote & { scope: string }) | null>(null)
   const scope = `${lot?.id}:${selectedCategory}:${coupon.trim().toUpperCase()}`
   const validQuote = quote?.scope === scope ? quote : null
@@ -96,17 +98,30 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   const hasOpenLot = config.kits.some(k => k.lotes.some(l => statuses?.some(s => s.id === l.id && s.disponivel && s.vagasReservaveis > 0)))
   const total = validQuote?.total ?? (price === undefined ? null : price + kit.taxaServico)
 
+  const breakdown = price !== undefined && kit.taxaServico > 0 && (
+    <span className="catalog-card__breakdown">
+      {money(price)} + {money(kit.taxaServico)} de taxa{validQuote && ' − ' + money(validQuote.descontoCupom) + ' de desconto'}
+    </span>
+  )
+
   async function applyCoupon() {
-    if (preview || !onQuote || !lot || !selectedCategory || !coupon.trim()) return
-    setBusy(true); setError('')
+    if (preview || busy || !onQuote || !lot || !selectedCategory || !coupon.trim()) return
+    setApplying(true); setBusy(true); setError('')
     try { setQuote({ ...await onQuote(lot.id, selectedCategory, coupon.trim()), scope }) }
     catch (error) { setQuote(null); setError(error instanceof Error ? error.message : 'Não foi possível validar o cupom.') }
-    finally { setBusy(false) }
+    finally { setApplying(false); setBusy(false) }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!showForm) {
       if (busy || (!preview && !hasOpenLot)) return
+      if (!preview) {
+        const phone = event.currentTarget.elements.namedItem('contato') as HTMLInputElement
+        const cpf = event.currentTarget.elements.namedItem('cpf') as HTMLInputElement
+        cpf.setCustomValidity(cpf.value.replace(/\D/g, '').length === 11 ? '' : 'Informe os 11 dígitos do CPF.')
+        phone.setCustomValidity(nationalPhone(phone.value) ? '' : 'Informe o telefone com DDD.')
+        if (!event.currentTarget.reportValidity()) return
+      }
       dialog.current?.showModal()
       setShowForm(true)
       return
@@ -123,8 +138,9 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
       const text = (field: string) => String(form.get(field) ?? '').trim()
       if (text('email').toLowerCase() !== text('confirmEmail').toLowerCase()) throw new Error('Os e-mails não coincidem.')
       const cpf = text('cpf').replace(/\D/g, '')
-      const contato = text('contato').replace(/\D/g, '')
-      if (cpf.length !== 11 || contato.length < 10 || contato.length > 11) throw new Error('Confira CPF e telefone com DDD.')
+      const contato = nationalPhone(text('contato'))
+      if (cpf.length !== 11) throw new Error('Informe os 11 dígitos do CPF.')
+      if (!contato) throw new Error('Informe o telefone com DDD.')
       const birth = text('dataNascimento')
       if (birth > new Date().toISOString().slice(0, 10)) throw new Error('A data de nascimento não pode estar no futuro.')
       setBusy(true)
@@ -159,15 +175,17 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
         {config.organizador && <span>Organização: {config.organizador}</span>}
         {config.equipe && <span>Equipe: {config.equipe}</span>}
       </div>
-      <div className="catalog-card__price">{total === null ? 'Preço indisponível' : money(total)}<small> / kit</small></div>
+      <div className="catalog-card__price">{total === null ? 'Preço indisponível' : money(total)}<small> / kit</small>{breakdown}</div>
       <form className="catalog-card__form" onSubmit={submit}>
         <label>Nome completo<input placeholder="Seu nome completo" name="nome" autoComplete="name" required maxLength={160} disabled={busy || preview} /></label>
         <label>E-mail *<input placeholder="seu@email.com" name="email" type="email" autoComplete="email" required maxLength={200} disabled={busy || preview} /></label>
         <small>Use um e-mail que você acessa normalmente. Ele será necessário para consultar sua inscrição, receber o comprovante e solicitar reembolso, se necessário.</small>
         <label>Confirmar e-mail *<input placeholder="Digite o e-mail novamente" name="confirmEmail" type="email" required disabled={busy || preview} /></label>
-        <label>CPF<input placeholder="000.000.000-00" name="cpf" inputMode="numeric" required maxLength={14} disabled={busy || preview} /></label>
+        <label>CPF<input placeholder="000.000.000-00" name="cpf" onInput={e => e.currentTarget.setCustomValidity('')} inputMode="numeric" required maxLength={14} disabled={busy || preview} /></label>
         <label>Data de nascimento<input name="dataNascimento" type="date" required max={new Date().toISOString().slice(0, 10)} disabled={busy || preview} /></label>
-        <label>Telefone / WhatsApp<input placeholder="(00) 00000-0000" name="contato" type="tel" autoComplete="tel" required maxLength={16} disabled={busy || preview} /></label>
+        <label>Telefone / WhatsApp<input placeholder="(00) 00000-0000" name="contato" type="tel" autoComplete="tel" required maxLength={30}
+          onInput={e => e.currentTarget.setCustomValidity('')}
+          onBlur={e => { e.currentTarget.value = displayPhone(e.currentTarget.value) }} disabled={busy || preview} /></label>
         <button type="submit" className="catalog-card__buy" disabled={busy || (!preview && !hasOpenLot)}>
           <CreditCard size={18} />{preview || hasOpenLot ? 'Comprar Kit' : status?.motivoIndisponibilidade || 'Inscrição indisponível'}
         </button>
@@ -183,7 +201,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
           <button type="button" className="catalog-card__close" aria-label="Fechar" disabled={busy} onClick={() => dialog.current?.close()}><X /></button>
           <h3>{config.nome || 'Comprar Kit'}</h3>
           <fieldset disabled={!showForm}>
-            <strong>{total === null ? 'Preço indisponível' : money(total) + ' / kit'}</strong>
+            <strong>{total === null ? 'Preço indisponível' : money(total) + ' / kit'}{breakdown}</strong>
             <div className="catalog-card__choices">
               <strong>Escolha seu kit</strong>
               <div className="catalog-card__options">
@@ -216,7 +234,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
             <p className="catalog-card__hint">{preview ? `${lot.capacidade} vagas no lote` : status ? `${status.vagasReservaveis} vagas disponíveis` : 'Consultando disponibilidade…'}</p>
             {needsQuota && <p className="catalog-card__hint">{selectedSlots ?? '…'} vagas {selectedRule?.grupoVagas ? `compartilhadas no grupo ${config.gruposVagas.find(group => group.id === selectedRule.grupoVagas)?.nome ?? ''}` : 'para esta categoria neste lote'}.</p>}
             <p className="catalog-card__hint">{chooseBib ? 'Escolha seu número de peito na inscrição.' : config.modoNumeroPeito === 'ENTREGA' ? 'A organização atribuirá seu número de peito na retirada do kit.' : 'Seu número de peito será o número da inscrição.'}</p>
-            <p className="catalog-card__hint">{kit.taxaServico > 0 ? `Inclui ${money(kit.taxaServico)} de taxa.` : 'Sem taxa de serviço.'} {kit.incluiCamisa ? 'Inclui camisa.' : 'Não inclui camisa.'}</p>
+            <p className="catalog-card__hint">{kit.incluiCamisa ? 'Inclui camisa.' : 'Não inclui camisa.'}</p>
             {chooseBib && <label>Número de peito
               <input name="numeroPeito" required inputMode="numeric" pattern="[0-9]+" maxLength={10} value={bib} disabled={busy || preview}
                 onChange={e => { setBib(e.target.value); setCheck(undefined); setError('') }} />
@@ -230,8 +248,28 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
               <label>Tamanho da camisa<select name="numeroCamisa" required disabled={busy || preview}>{kit.tamanhos.map(s => <option key={s}>{s}</option>)}</select></label>
               <label>Cor da camisa<select name="corCamisa" required disabled={busy || preview}>{kit.cores.map(c => <option key={c.cor} value={c.nome}>{c.nome}</option>)}</select></label>
             </>}
-            <label>Cupom (opcional)<input value={coupon} onChange={e => setCoupon(e.target.value)} maxLength={40} disabled={busy || preview} /></label>
-            {coupon.trim() && <button type="button" className="catalog-card__secondary" disabled={busy || preview} onClick={() => void applyCoupon()}>{validQuote ? `Desconto aplicado: ${money(validQuote.descontoCupom)}` : 'Aplicar cupom'}</button>}
+            <label htmlFor={`coupon-${config.slug}`}>Cupom de desconto</label>
+            <div className="catalog-card__coupon">
+              <input id={`coupon-${config.slug}`} placeholder="Digite seu cupom" autoComplete="off" maxLength={40}
+                disabled={busy || preview} value={coupon}
+                onChange={e => { setCoupon(e.target.value); setQuote(null); setError('') }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    if (!validQuote) void applyCoupon()
+                  }
+                }} />
+              {validQuote ? (
+                <button type="button" className="catalog-card__remove" disabled={busy}
+                  onClick={() => { setCoupon(''); setQuote(null); setError('') }}>Remover</button>
+              ) : (
+                <button type="button" disabled={busy || preview || !coupon.trim() || !selectedCategory}
+                  onClick={() => void applyCoupon()}>{applying ? 'Validando…' : 'Aplicar'}</button>
+              )}
+            </div>
+            {validQuote && <p className="catalog-card__discount" role="status">
+              Desconto de {money(validQuote.descontoCupom)} · Total {money(validQuote.total)}
+            </p>}
             <p className="catalog-card__hint">Confira kit, distância e total antes de continuar. O pagamento abre no Mercado Pago.</p>
             {!preview && !available && <p role="status">{status?.motivoIndisponibilidade || 'Inscrição indisponível para esta opção.'}</p>}
             {error && <p className="catalog-card__error" role="alert">{error}</p>}
