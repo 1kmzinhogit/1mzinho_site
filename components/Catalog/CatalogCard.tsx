@@ -155,7 +155,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   }
   return (
     <article className="catalog-card" id={`corrida-${config.slug}`}>
-      <div className="catalog-card__distance">{distanceLabel(config)}</div>
+      {config.distancia.modo === 'FIXA' && <div className="catalog-card__distance">{distanceLabel(config)}</div>}
       {image ? <div className="catalog-card__banner">
         <img src={image.arquivo.url} alt={image.alt || config.nome} style={{ objectFit: image.ajuste }} />
         {config.imagens.length > 1 && <div className="catalog-card__gallery">
@@ -228,7 +228,16 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
                   {config.distancia.opcoesKm.map(km => <option key={km} value={km}>{km} km</option>)}
                   {config.distancia.permitirOutra && <option value="outro">Outro percurso</option>}
                 </select></label>}
-                {(config.distancia.modo === 'LIVRE' || distance === 'outro') && <label>Distância em km<input type="number" inputMode="decimal" step="0.001" min={config.distancia.minimoKm} max={config.distancia.maximoKm} value={customDistance} onChange={e => setCustomDistance(e.target.value)} disabled={busy} placeholder={`${config.distancia.minimoKm} a ${config.distancia.maximoKm} km`} /></label>}
+                {(config.distancia.modo === 'LIVRE' || distance === 'outro') && (
+                  <label>Distância personalizada
+                    <span className="catalog-card__km">
+                      <input type="text" inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,3})?"
+                        title="Digite apenas o número, como 5 ou 5,5" placeholder="Ex.: 5"
+                        value={customDistance} onChange={e => setCustomDistance(e.target.value)} disabled={busy} />
+                      <span>km</span>
+                    </span>
+                  </label>
+                )}
               </>}
             </div>
             <p className="catalog-card__hint">{preview ? `${lot.capacidade} vagas no lote` : status ? `${status.vagasReservaveis} vagas disponíveis` : 'Consultando disponibilidade…'}</p>

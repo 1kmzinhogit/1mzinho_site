@@ -68,3 +68,6 @@
 .catalog-card__coupon button:disabled { opacity:.55; }
 .catalog-card__coupon button.catalog-card__remove { background:#081638; border:1px solid #ffffff73; color:white; }
 .catalog-card .catalog-card__discount { color:#d7ff32; font-size:.9rem; }
+.catalog-card__km { display:flex; align-items:center; position:relative; }
+.catalog-card__km input { padding-right:3.25rem; }
+.catalog-card__km span { position:absolute; right:1rem; color:#d7ff32; pointer-events:none; }
