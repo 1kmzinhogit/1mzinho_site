@@ -56,7 +56,7 @@ export default function CatalogSection() {
     <h2 id="catalog-heading">Próximas corridas</h2><p>Escolha seu evento, percurso e kit.</p>
     {error && <div className="catalog-section__error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Tentar novamente</button></div>}
     <div className="catalog-section__grid">{events.map(event => <div key={event.id}>
-      <CatalogCard key={`${event.id}:${event.versao}`} config={event.config} statuses={statuses} onCheckout={checkout} onQuote={quote} />
+      <CatalogCard key={`${event.id}:${event.versao}`} config={event.config} version={event.versao} statuses={statuses} onCheckout={checkout} onQuote={quote} />
     </div>)}</div>
   </div></section>
 }

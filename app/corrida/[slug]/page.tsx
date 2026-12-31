@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { catalogBannerPath, raceSharePath, SHARE_HEIGHT, SHARE_WIDTH } from '@/lib/race-share'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { raceKits } from '@/data/race-data'
@@ -14,8 +15,7 @@ async function resolveRace(slug: string) {
   const race = event.config
   return { id: race.slug, raceName: race.nome, description: race.descricao,
     img: race.imagens[0]?.arquivo.url, gallery: race.imagens.map(image => image.arquivo.url),
-    shareImg: race.compartilhamento?.url, shareVersion: event.versao,
-    shareMime: race.compartilhamento?.mime ?? race.imagens[0]?.arquivo.mime }
+    shareImg: catalogBannerPath(race), shareVersion: event.versao, catalog: true as const }
 }
 
 type RacePageProps = {
@@ -41,34 +41,38 @@ export async function generateMetadata({ params }: RacePageProps): Promise<Metad
   const origin = await getOrigin()
   const shareImage = race.shareImg ?? race.gallery?.[0] ?? race.img
   const image = shareImage ? new URL(shareImage, origin) : undefined
-  if (image && race.shareVersion) image.searchParams.set('v', String(race.shareVersion))
+  if (image && race.shareVersion && !('catalog' in race)) image.searchParams.set('v', String(race.shareVersion))
   const imageUrl = image?.toString()
   const pageUrl = `${origin}/corrida/${race.id}`
-  const sharePageUrl = race.shareVersion ? `${pageUrl}?v=${race.shareVersion}` : pageUrl
+  const sharePageUrl = 'catalog' in race ? new URL(raceSharePath(race.id, race.shareVersion), origin).href
+    : race.shareVersion ? pageUrl + '?v=' + race.shareVersion : pageUrl
   const title = `${race.raceName} | 1kmzinho`
+
+  const description = Array.from(race.description.replace(/\s+/g, ' ').trim()).slice(0, 200).join('')
 
   return {
     title,
-    description: race.description,
+    description,
     alternates: { canonical: pageUrl },
     openGraph: {
       title,
-      description: race.description,
+      description,
       url: sharePageUrl,
       siteName: '1kmzinho',
       type: 'website',
       images: imageUrl ? [{
         url: imageUrl,
-        width: 1344,
-        height: 756,
-        type: 'shareMime' in race ? race.shareMime : race.shareImg ? 'image/jpeg' : undefined,
+        secureUrl: imageUrl.startsWith('https:') ? imageUrl : undefined,
+        width: 'catalog' in race ? SHARE_WIDTH : 1344,
+        height: 'catalog' in race ? SHARE_HEIGHT : 756,
+        type: 'catalog' in race || race.shareImg ? 'image/jpeg' : undefined,
         alt: race.raceName,
       }] : [],
     },
     twitter: {
       card: 'summary_large_image',
       title,
-      description: race.description,
+      description,
       images: imageUrl ? [imageUrl] : [],
     },
   }

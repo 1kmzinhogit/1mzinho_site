@@ -4,6 +4,7 @@ import { useTeamSuggestions } from '@/hooks/useTeamSuggestions'
 import { ChevronDown, CreditCard, FileText, Share2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CATEGORY_LABELS, distanceLabel, resolveCatalogDistance, catalogQuotaAvailability, type CatalogCategory, type CatalogConfig } from './catalogRules'
+import { raceSharePath } from '@/lib/race-share'
 import { displayPhone, nationalPhone } from '@/lib/phone'
 import './catalogCard.css'
 
@@ -19,13 +20,13 @@ export type CatalogPurchase = {
 }
 export type CatalogQuote = { total: number; codigoCupom: string; descontoCupom: number }
 type Props = {
-  config: CatalogConfig; preview?: boolean; statuses?: CatalogLotStatus[] | null
+  config: CatalogConfig; version?: number; preview?: boolean; statuses?: CatalogLotStatus[] | null
   onCheckout?: (purchase: CatalogPurchase) => Promise<void>
   onQuote?: (kitId: string, categoria: CatalogCategory, cupom: string) => Promise<CatalogQuote>
 }
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-export function CatalogCard({ config, preview = false, statuses = null, onCheckout, onQuote }: Props) {
+export function CatalogCard({ config, version, preview = false, statuses = null, onCheckout, onQuote }: Props) {
   const [bib, setBib] = useState('')
   const [check, setCheck] = useState<{ key: string; available: boolean; message: string }>()
   const [kitId, setKitId] = useState(config.kits[0]?.id ?? '')
@@ -68,7 +69,7 @@ export function CatalogCard({ config, preview = false, statuses = null, onChecko
   const [shareMessage, setShareMessage] = useState('')
   async function share() {
     if (preview) return
-    const url = new URL('/corrida/' + encodeURIComponent(config.slug), window.location.origin).href
+    const url = new URL(raceSharePath(config.slug, version), window.location.origin).href
     try {
       if (navigator.share) await navigator.share({ title: config.nome, url })
       else {
