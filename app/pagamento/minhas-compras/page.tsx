@@ -6,7 +6,7 @@ import type { FormEvent } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Download } from 'lucide-react'
 import { breakpoints } from '@/lib/breakpoints'
-import { raceKits } from '@/data/race-data'
+import { pastRaceKits, raceKits } from '@/data/race-data'
 import { PAYMENT_POLLING_LIMIT_MS, startPaymentPolling } from '@/lib/payment-polling'
 
 type ApiOrder = {
@@ -66,7 +66,7 @@ type RefundRequestResponse = {
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'https://api-1kmzinho.onrender.com').replace(/\/$/, '')
 const virtualRaceNames = new Set(
-  raceKits.filter(race => race.distance === 'virtual').map(race => race.raceName.trim().toLocaleLowerCase('pt-BR')),
+  [...raceKits, ...pastRaceKits].filter(race => race.distance === 'virtual').map(race => race.raceName.trim().toLocaleLowerCase('pt-BR')),
 )
 
 const PageWrapper = styled.div`
