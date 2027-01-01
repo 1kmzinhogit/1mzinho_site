@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { useTeamSuggestions } from '@/hooks/useTeamSuggestions'
 import { ChevronDown, CreditCard, FileText, Share2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -25,6 +26,36 @@ type Props = {
   onQuote?: (kitId: string, categoria: CatalogCategory, cupom: string) => Promise<CatalogQuote>
 }
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+function CatalogGallery({ images, name }: { images: CatalogConfig['imagens']; name: string }) {
+  const [index, setIndex] = useState(0)
+  const [loaded, setLoaded] = useState<string[]>([])
+  const [originals, setOriginals] = useState<string[]>([])
+  if (!images.length) return <div className="catalog-card__placeholder">Envie a imagem do card</div>
+
+  const active = index % images.length
+  const pending = !loaded.includes(images[active].arquivo.url)
+  const visible = pending ? images.findIndex(image => loaded.includes(image.arquivo.url)) : active
+  return <div className="catalog-card__banner" aria-busy={pending}>
+    {images.map(({ arquivo, alt, ajuste }, i) => {
+      const selected = i === (visible < 0 ? active : visible)
+      const optimize = /^https:\/\/api-1kmzinho\.onrender\.com\/catalogo\/midias\/[a-f0-9-]+$/i.test(arquivo.url)
+        && !originals.includes(arquivo.url)
+      return <Image key={arquivo.id + ':' + i} src={arquivo.url} fill sizes="360px"
+        alt={selected ? alt || name : ''} aria-hidden={!selected}
+        loading="lazy" fetchPriority={i === active ? 'auto' : 'low'}
+        style={{ objectFit: ajuste, opacity: selected ? 1 : 0, pointerEvents: 'none' }}
+        unoptimized={!optimize}
+        onLoad={() => setLoaded(urls => urls.includes(arquivo.url) ? urls : [...urls, arquivo.url])}
+        onError={optimize ? () => setOriginals(urls => [...urls, arquivo.url]) : undefined} />
+    })}
+    {images.length > 1 && <div className="catalog-card__gallery">
+      <button type="button" aria-label="Imagem anterior" onClick={() => setIndex(i => (i - 1 + images.length) % images.length)}>‹</button>
+      <span>{active + 1} / {images.length}</span>
+      <button type="button" aria-label="Próxima imagem" onClick={() => setIndex(i => (i + 1) % images.length)}>›</button>
+    </div>}
+  </div>
+}
 
 export function CatalogCard({ config, version, preview = false, statuses = null, onCheckout, onQuote }: Props) {
   const [bib, setBib] = useState('')
@@ -59,8 +90,6 @@ export function CatalogCard({ config, version, preview = false, statuses = null,
   const [category, setCategory] = useState<CatalogCategory>('MASCULINO')
   const selectedCategory = prices.some(p => p.categoria === category) ? category : prices[0]?.categoria as CatalogCategory | undefined
   const price = prices.find(p => p.categoria === selectedCategory)?.valor
-  const [imageIndex, setImageIndex] = useState(0)
-  const image = config.imagens[imageIndex % Math.max(1, config.imagens.length)]
   const [distance, setDistance] = useState('')
   const [customDistance, setCustomDistance] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -163,14 +192,7 @@ export function CatalogCard({ config, version, preview = false, statuses = null,
   return (
     <article className="catalog-card" id={`corrida-${config.slug}`}>
       {showDistance && <div className="catalog-card__distance">{distanceLabel(config)}</div>}
-      {image ? <div className="catalog-card__banner">
-        <img src={image.arquivo.url} alt={image.alt || config.nome} style={{ objectFit: image.ajuste }} />
-        {config.imagens.length > 1 && <div className="catalog-card__gallery">
-          <button type="button" aria-label="Imagem anterior" onClick={() => setImageIndex(i => (i - 1 + config.imagens.length) % config.imagens.length)}>‹</button>
-          <span>{imageIndex % config.imagens.length + 1} / {config.imagens.length}</span>
-          <button type="button" aria-label="Próxima imagem" onClick={() => setImageIndex(i => i + 1)}>›</button>
-        </div>}
-      </div> : <div className="catalog-card__placeholder">Envie a imagem do card</div>}
+      <CatalogGallery images={config.imagens} name={config.nome} />
       <h3>{config.nome || 'Nome da corrida'}</h3>
       <p className="catalog-card__description">{config.descricao || 'A descrição da corrida aparecerá aqui.'}</p>
       {config.observacoes && <div className="catalog-card__notes"><strong>Observações</strong><p>{config.observacoes}</p></div>}
