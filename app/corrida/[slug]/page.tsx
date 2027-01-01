@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { catalogBannerPath, raceSharePath, SHARE_HEIGHT, SHARE_WIDTH } from '@/lib/race-share'
 import { headers } from 'next/headers'
-import { notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { raceKits } from '@/data/race-data'
 import RaceRedirect from './RaceRedirect'
 import { getPublishedCatalogRace } from '@/lib/catalog-api'
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: RacePageProps): Promise<Metad
   const race = await resolveRace(slug)
 
   if (!race) {
-    return { title: 'Corrida não encontrada | 1kmzinho' }
+    return {}
   }
 
   const origin = await getOrigin()
@@ -82,7 +82,7 @@ export default async function RacePage({ params }: RacePageProps) {
   const { slug } = await params
   const race = await resolveRace(slug)
 
-  if (!race) notFound()
+  if (!race) redirect('/')
 
   return <RaceRedirect slug={race.id} />
 }
